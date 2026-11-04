@@ -4,14 +4,17 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-import db.crud as crud
-from db.database import init_db
-from .routes import router
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+import db.crud as crud  # noqa: E402
+from db.database import init_db  # noqa: E402
+from .routes import router  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +31,10 @@ async def lifespan(app: FastAPI):
         logger.warning(
             "Product catalog is empty. Populate with: python scripts/migrate_products_to_sqlite.py"
         )
+    from agent.graph import get_mcp_tools
+
+    mcp_tools = await get_mcp_tools()
+    logger.info("MCP tools loaded: %d", len(mcp_tools))
     yield
 
 

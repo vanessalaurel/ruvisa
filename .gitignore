@@ -92,6 +92,8 @@ logs/
 # Environment variables
 .env
 .env.local
+mcp_servers.json
+.playwright-mcp/
 frontend/.env.production
 
 .pytest_cache/

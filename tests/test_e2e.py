@@ -9,7 +9,7 @@ Run with:
     cd /home/vanessa/project
     test-venv/bin/python -m pytest tests/test_e2e.py -v -s --tb=short
 
-Requires Ollama running locally with a model (default: llama3.2:latest).
+Requires Ollama running locally with a model (default: qwen3:8b).
 """
 
 import sqlite3

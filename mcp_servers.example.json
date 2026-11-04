@@ -1,0 +1,35 @@
+{
+  "servers": {
+    "brave-search": {
+      "description": "Web + news search. Free tier at https://brave.com/search/api/",
+      "command": "npx",
+      "args": ["-y", "@brave/brave-search-mcp-server"],
+      "env": { "BRAVE_API_KEY": "${BRAVE_API_KEY}" }
+    },
+    "apify": {
+      "description": "Ready-made scrapers for TikTok, Instagram, etc. Free monthly credit at https://apify.com/",
+      "command": "npx",
+      "args": [
+        "-y", "@apify/actors-mcp-server",
+        "--actors", "clockworks/tiktok-scraper,apify/instagram-hashtag-scraper"
+      ],
+      "env": { "APIFY_TOKEN": "${APIFY_TOKEN}" }
+    },
+    "firecrawl": {
+      "description": "Crawl/scrape JS-heavy sites into clean text. https://firecrawl.dev/",
+      "command": "npx",
+      "args": ["-y", "firecrawl-mcp"],
+      "env": { "FIRECRAWL_API_KEY": "${FIRECRAWL_API_KEY}" }
+    },
+    "playwright": {
+      "enabled": false,  
+      "description": "Full headless browser the agent can click through. Free but heavy; enable on a server with Chromium.",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--headless"],
+      "include_tools": [
+        "browser_navigate", "browser_snapshot", "browser_click", "browser_type",
+        "browser_navigate_back", "browser_wait_for", "browser_close"
+      ]
+    }
+  }
+}

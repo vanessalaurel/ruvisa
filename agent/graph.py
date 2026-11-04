@@ -1,28 +1,68 @@
 """LangGraph agent graph: ReAct-style tool-calling loop."""
 
+import asyncio
+import logging
+import os
+
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.prebuilt import create_react_agent
 
 from .llm import get_llm
+from .mcp_client import load_mcp_tools
 from .prompts import SYSTEM_PROMPT
+from .research_tools import RESEARCH_TOOLS
+from .review_aggregator import AGGREGATOR_TOOLS
 from .tools import ALL_TOOLS
 
+logger = logging.getLogger(__name__)
+
 _graph_cache: dict = {}
+_mcp_tools: list | None = None
+_mcp_lock = asyncio.Lock()
 
 
-def build_graph(model: str | None = None):
-    key = model or "default"
+def _research_enabled() -> bool:
+    return os.environ.get("RUVISA_RESEARCH_TOOLS", "1").lower() not in ("0", "false", "no")
+
+
+def _merge_tools(extra_tools: list) -> list:
+    tools = list(ALL_TOOLS)
+    if _research_enabled():
+        tools += RESEARCH_TOOLS + AGGREGATOR_TOOLS
+    names = {t.name for t in tools}
+    for t in extra_tools:
+        if t.name in names:
+            logger.warning("Skipping MCP tool '%s': name clashes with an existing tool", t.name)
+            continue
+        names.add(t.name)
+        tools.append(t)
+    return tools
+
+
+def build_graph(model: str | None = None, extra_tools: list | None = None):
+    extra_tools = extra_tools or []
+    key = (model or "default", tuple(t.name for t in extra_tools))
     if key in _graph_cache:
         return _graph_cache[key]
 
     llm = get_llm(model=model)
     graph = create_react_agent(
         llm,
-        tools=ALL_TOOLS,
+        tools=_merge_tools(extra_tools),
         prompt=SystemMessage(content=SYSTEM_PROMPT),
     )
     _graph_cache[key] = graph
     return graph
+
+
+async def get_mcp_tools() -> list:
+    """Connect to configured MCP servers once per process and cache their tools."""
+    global _mcp_tools
+    if _mcp_tools is None:
+        async with _mcp_lock:
+            if _mcp_tools is None:
+                _mcp_tools = await load_mcp_tools()
+    return _mcp_tools
 
 
 def _build_user_context(user_id: str) -> str:
@@ -146,7 +186,7 @@ async def invoke_agent(
     inject_user_context: bool = True,
 ) -> dict:
     """Returns {"response": str, "tools_used": list[dict]}"""
-    graph = build_graph(model=model)
+    graph = build_graph(model=model, extra_tools=await get_mcp_tools())
 
     if inject_user_context:
         context = _build_user_context(user_id)

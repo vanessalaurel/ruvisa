@@ -44,7 +44,7 @@ def server(user_id):
     """Start a FastAPI server subprocess, wait for healthy, yield, then tear down."""
     env = os.environ.copy()
     env["PYTHONPATH"] = PROJECT_ROOT
-    env["SKINCARE_LLM_MODEL"] = os.environ.get("SKINCARE_LLM_MODEL", "llama3.2:latest")
+    env["SKINCARE_LLM_MODEL"] = os.environ.get("SKINCARE_LLM_MODEL", "qwen3:8b")
 
     proc = subprocess.Popen(
         [

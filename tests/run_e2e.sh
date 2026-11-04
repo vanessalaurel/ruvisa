@@ -7,7 +7,7 @@
 #   ./tests/run_e2e.sh -k "Chat"    # run only chat tests
 #
 # Requires:
-#   - Ollama running locally with a model (default: llama3.2:latest)
+#   - Ollama running locally with a model (default: qwen3:8b)
 #   - test-venv with dependencies installed
 #
 set -euo pipefail
@@ -32,7 +32,7 @@ fi
 echo "Ollama: OK"
 
 # Verify the model is available
-MODEL="${SKINCARE_LLM_MODEL:-llama3.2:latest}"
+MODEL="${SKINCARE_LLM_MODEL:-qwen3:8b}"
 if ! curl -sf http://localhost:11434/api/tags | python3 -c "
 import sys, json
 tags = json.load(sys.stdin)

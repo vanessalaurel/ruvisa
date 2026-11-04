@@ -759,6 +759,24 @@ async def get_product_reviews(product_url: str = Query(..., description="Product
     return {"reviews": reviews, "count": len(reviews)}
 
 
+@router.get("/products/compare")
+async def compare_products_api(
+    a: str = Query(..., description="First product name"),
+    b: str = Query(..., description="Second product name"),
+    concern: str | None = Query(None),
+    skin_type: str | None = Query(None),
+):
+    """Cross-source (Sephora + Reddit + forums) review comparison of two products."""
+    import asyncio
+
+    from agent.review_aggregator import product_verdict
+
+    va, vb = await asyncio.gather(
+        asyncio.to_thread(product_verdict, a), asyncio.to_thread(product_verdict, b)
+    )
+    return {"a": va, "b": vb, "concern": concern, "skin_type": skin_type}
+
+
 @router.get("/products/search")
 async def search_products_api(
     concern: str = Query(..., description="Skin concern to search for"),
