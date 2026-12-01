@@ -1,0 +1,112 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath}
+\usepackage{fontspec}\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\newcommand{\hd}[1]{{\fontsize{5.6}{6.5}\selectfont\bfseries #1}}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{bluefill}{HTML}{EAF1FB}\definecolor{blueline}{HTML}{5B87C5}
+\definecolor{orgfill}{HTML}{FDF1E1}\definecolor{orgline}{HTML}{E0A050}
+\definecolor{redfill}{HTML}{FBE7E6}\definecolor{redline}{HTML}{D9706A}
+\definecolor{grnfill}{HTML}{E7F4E4}\definecolor{grnline}{HTML}{6AAE5E}
+\definecolor{grayfill}{HTML}{F2F2F2}\definecolor{grayline}{HTML}{9A9A9A}
+
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{5pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\begin{document}
+
+\title{\fontsize{17}{20}\selectfont\bfseries Ruvisa: A Multi-modal Evidence-Grounded Agentic System for Personalized Skincare Recommendation}
+
+\author{Vanessa Laurel Hariyanto, Zhifeng Hong\textsuperscript{*}, and Rosa H.M. Chan%
+\thanks{V. L. Hariyanto is with Ruvisa, Hong Kong SAR (e-mail: vlaurel04@gmail.com). Z. Hong and R. H. M. Chan are with City University of Hong Kong, Hong Kong SAR. Corresponding author: Zhifeng Hong (e-mail: zhifehong2-c@my.cityu.edu.hk).}}
+
+\maketitle
+\vspace{-0.7cm}
+
+\begin{abstract}
+Skincare products are matched by label promises, not by what the face shows or the ingredients contain. Ruvisa is a prototype that places facial photos, ingredient lists (INCI) and reviews on seven shared skin concerns, ranks products deterministically, and lets a conversational agent explain results using only back-end tools. Against ingredient-derived concern labels, a classifier reading INCI text agrees more closely than one reading marketing claims (micro-F1 0.921 vs.\ 0.851; higher on all seven concerns); tool grounding cuts product mentions absent from the catalogue from 57.2\% to 35.2\%; and a seven-user pilot gave positive usability feedback. This supports feasibility and label agreement; recommendation relevance and skin benefit remain to be validated.
+\end{abstract}
+
+\section{Introduction}
+Skincare evidence is scattered across the face, ingredient lists, reviews and purchase history. Lee et al.~\cite{lee2024} combine facial skin-condition analysis with cosmetic-ingredient analysis for recommendation. Ruvisa's main contribution is a shared seven-concern representation in which face, INCI and review evidence are directly comparable (Fig.~\ref{fig:overview}); tool-grounded dialogue~\cite{yao2023} and re-ranking after re-scans build on it.
+
+\begin{figure}[!h]
+\centering
+\begin{tikzpicture}[
+  font=\fontsize{5.2}{6}\selectfont,
+  box/.style={draw, rounded corners=2pt, line width=0.5pt, align=center, inner sep=1.5pt, minimum height=0.8cm},
+  arr/.style={-{Stealth[length=3pt]}, line width=0.5pt, draw=gray!70!black}]
+\node[box, fill=grayfill, draw=grayline, text width=1.75cm] (face) at (0,0) {\hd{Facial photo}\\+ past scans and\\purchase history};
+\node[box, fill=bluefill, draw=blueline, text width=2.45cm] (senc) at (2.6,0) {\hd{Skin evidence encoder}\\face parsing, lesion detection,\\severity grading, wrinkle segm.};
+\node[box, fill=grayfill, draw=grayline, text width=1.75cm] (prod) at (0,-0.95) {\hd{Product data}\\INCI ingredient list,\\reviews, claims};
+\node[box, fill=bluefill, draw=blueline, text width=2.45cm] (penc) at (2.6,-0.95) {\hd{Product evidence encoder}\\ingredient-position weighting,\\review calibration, text classifier};
+\node[box, fill=orgfill, draw=orgline, text width=2.1cm, minimum height=1.75cm] (space) at (5.5,-0.475) {\hd{Shared 7-concern space}\\[2pt]acne, comedonal acne,\\pigmentation, acne scars,\\pores, redness, wrinkles\\[2pt]user profile vs.\\product evidence profile};
+\node[box, fill=grnfill, draw=grnline, text width=3.7cm, minimum height=0.75cm] (rank) at (4.75,-2.0) {\hd{Evidence-grounded ranking}\\match $\times$ feasibility $\times$ history $\times$ ingredient\\compatibility (knowledge graph)};
+\node[box, fill=redfill, draw=redline, text width=3.3cm, minimum height=0.75cm] (agent) at (0.75,-2.0) {\hd{Tool-grounded conversational agent}\\LLM only picks tools and explains;\\ranking stays deterministic};
+\draw[arr] (face) -- (senc);
+\draw[arr] (prod) -- (penc);
+\draw[arr] (senc.east) -- (senc.east -| space.west);
+\draw[arr] (penc.east) -- (penc.east -| space.west);
+\draw[arr] (space.south -| rank.north) -- (rank.north);
+\draw[arr] (rank) -- (agent);
+\end{tikzpicture}
+\caption{Ruvisa overview: shared concern space, deterministic ranking.}
+\label{fig:overview}
+\end{figure}
+
+\section{Methods}
+\textbf{Data and shared concern space.} Users (from the face) and products (from their evidence) are each scored in [0,~1] on seven concerns (Fig.~\ref{fig:overview}). Skin models use public sets (Roboflow Acne Detection v2, 7,849 faces; ACNE04; FFHQ wrinkle masks). Products are 1,009 Sephora Hong Kong items with INCI lists, 3,118 INCIDecoder entries and 5,965 reviews.
+
+\textbf{Evidence encoders.} BiSeNet~\cite{yu2018} isolates the skin, YOLOv8 locates lesions, a ResNet-18 grades severity and a U-Net segments wrinkles. Product ingredients are weighted by INCI position and reviews calibrate scores; a DeBERTa-v3 classifier~\cite{he2023} predicts these labels from INCI or claims text.
+
+\textbf{Ranking and agent.} Products are scored by profile similarity, feasibility (budget, allergies), knowledge-graph ingredient compatibility and a capped history modifier from between-scan concern change; purchases are not verified as use, so it is heuristic. A ReAct agent~\cite{yao2023} (llama3.2) only calls tools and explains.
+
+\section{Results}
+\textbf{Evidence encoders (Table~\ref{tab:inci}).} Lesion detection reached mAP@50 0.360 and severity grading 0.994 accuracy. Product labels come from ingredients, favoring the INCI model by construction, so Table~\ref{tab:inci} measures label agreement, not efficacy. INCI text beats claims text on every metric but recall (claims reach 1.000 by over-predicting) and on every concern; acne scars is weakest for both.
+
+\begin{table}[!t]
+\caption{Label agreement, 4-fold CV (mean $\pm$ SD across folds)}
+\label{tab:inci}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+Metric & (A) INCI-only & (B) Product claims \\
+\midrule
+Micro-F1 & \textbf{0.921} $\pm$ .005 & 0.851 $\pm$ .001 \\
+Micro-precision & \textbf{0.884} $\pm$ .007 & 0.741 $\pm$ .001 \\
+Micro-recall & 0.961 $\pm$ .009 & \textbf{1.000} $\pm$ .000 \\
+Macro-F1 & \textbf{0.908} $\pm$ .005 & 0.841 $\pm$ .001 \\
+Subset (exact) acc. & \textbf{0.393} $\pm$ .023 & 0.327 $\pm$ .012 \\
+\end{tabular}\\[1pt]
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lccccccc}
+\midrule
+F1 & Acne & Comed. & Pigm. & Scars & Pores & Red. & Wrink. \\
+\midrule
+(A) & \textbf{.925} & \textbf{.930} & \textbf{.920} & \textbf{.626} & \textbf{.939} & \textbf{.974} & \textbf{.972} \\
+(B) & .862 & .881 & .860 & .561 & .885 & .923 & .916 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Ranking, agent and pilot.} For one user, history boosts to 3 of 911 products moved 19 products (2.1\%) versus similarity-only ranking (largest: rank 20$\to$3). This shows rankings change, not that relevance improves. Over 12 queries run twice, the agent called every required tool (2.73 $\pm$ 1.77 s per turn, mean $\pm$ SD); tools cut product mentions absent from the catalogue (token-overlap check) from 57.2\% to 35.2\%. Mean pilot usability-item ratings were 4.80--4.90/5 ($n = 7$); skin outcomes were not measured.
+
+\section{Conclusion}
+Results support feasibility and label agreement only. Next, we will compare full and similarity-only rankers on independent relevance labels and study verified product use.
+
+\vspace{-2pt}
+\begin{thebibliography}{1}
+\scriptsize
+\bibitem{lee2024} J. Lee \emph{et al.}, ``Deep learning-based skin care product recommendation: A focus on cosmetic ingredient analysis and facial skin conditions,'' \emph{J. Cosmet. Dermatol.}, vol.~23, no.~6, pp.~2066--2077, 2024.
+\bibitem{yao2023} S. Yao \emph{et al.}, ``ReAct: Synergizing reasoning and acting in language models,'' in \emph{Proc. ICLR}, 2023.
+\bibitem{yu2018} C. Yu \emph{et al.}, ``BiSeNet: Bilateral segmentation network for real-time semantic segmentation,'' in \emph{Proc. ECCV}, 2018, pp.~325--341.
+\bibitem{he2023} P. He, J. Gao, and W. Chen, ``DeBERTaV3: Improving DeBERTa using ELECTRA-style pre-training with gradient-disentangled embedding sharing,'' in \emph{Proc. ICLR}, 2023.
+\end{thebibliography}
+
+\end{document}

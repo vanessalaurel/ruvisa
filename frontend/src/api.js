@@ -75,9 +75,11 @@ export async function getRecommendations(userId, skinType, concernVector, budget
   });
 }
 
-export async function listProducts(category, limit = 20, offset = 0) {
+export async function listProducts(category, limit = 20, offset = 0, extra = {}) {
   const params = new URLSearchParams({ limit, offset });
   if (category) params.set("category", category);
+  if (extra.q) params.set("q", extra.q);
+  if (extra.maxPrice != null && extra.maxPrice !== "") params.set("max_price", String(extra.maxPrice));
   return request(`/products?${params}`);
 }
 

@@ -1,0 +1,9 @@
+{
+  "_comment": "Run seed_eval_user.py first. Add more users when you write tasks that need purchases.",
+  "ruvisa_eval_user": {
+    "label": "eval_seed",
+    "min_analyses": 2,
+    "min_purchases": 0,
+    "notes": "Created by evals/agent/seed_eval_user.py"
+  }
+}

@@ -1,0 +1,4 @@
+{"id": "Q1", "user_id": "ruvisa_eval_user", "message": "Recommend me some products for my acne.", "required_tools": ["recommend_products"], "forbidden_tools": [], "writes_db": false, "grounded": true, "tags": ["single_tool", "catalog"]}
+{"id": "Q3", "user_id": "ruvisa_eval_user", "message": "Search for cheap products under $30 for pores.", "required_tools": ["search_products"], "forbidden_tools": [], "writes_db": false, "grounded": true, "tags": ["single_tool", "search"]}
+{"id": "Q6", "user_id": "ruvisa_eval_user", "message": "How has my skin changed since my last scan?", "required_tools": ["compare_analyses"], "forbidden_tools": [], "writes_db": false, "grounded": true, "tags": ["single_tool", "history"]}
+{"id": "Q7", "user_id": "ruvisa_eval_user", "message": "PUT YOUR QUESTION HERE", "required_tools": ["get_product_info"], "forbidden_tools": ["track_purchase"], "writes_db": false, "grounded": true, "tags": ["you_fill"]}

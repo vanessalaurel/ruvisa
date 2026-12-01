@@ -30,9 +30,9 @@ export default function FaceScanCTA({ onStartScan }) {
           margin: "0 20px 16px",
           borderRadius: 24,
           overflow: "hidden",
-          background: "linear-gradient(135deg, hsl(28, 38%, 72%) 0%, hsl(32, 42%, 78%) 45%, hsl(38, 35%, 68%) 100%)",
+          background: "#860534",
           padding: 20,
-          boxShadow: "0 20px 40px rgba(60, 42, 32, 0.18)",
+          boxShadow: "0 20px 40px rgba(134, 5, 52, 0.22)",
           cursor: "pointer",
         }}
       >

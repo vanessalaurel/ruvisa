@@ -1,7 +1,19 @@
 import { useState, useEffect, useRef, useCallback, memo, useMemo } from "react";
 import * as api from "./api";
-import { Home, Search, ShoppingCart, ShoppingBag, ScanFace, Sparkles, User } from "lucide-react";
+import { Home, Search, ShoppingCart, ShoppingBag, ScanFace, Sparkles, User, Camera, ImagePlus, ArrowUp } from "lucide-react";
 import FaceScanCTA from "./components/FaceScanCTA.jsx";
+import {
+  useDesktop,
+  StoreHeader,
+  StoreFooter,
+  StoreCard,
+  DesktopHome,
+  AgentDock,
+  CheckoutScreen,
+  WishlistScreen,
+  OrdersScreen,
+  money,
+} from "./store.jsx";
 
 const COLORS = {
   /* Neutral warm ivory / cream (bases) */
@@ -249,16 +261,37 @@ const ProductCardBrief = memo(function ProductCardBrief({ product, isBest, onCli
 
 function SplashScreen({ onNext }) {
   const [show, setShow] = useState(false);
-  useEffect(() => { setShow(true); const t = setTimeout(onNext, 2500); return () => clearTimeout(t); }, []);
+  useEffect(() => { setShow(true); const t = setTimeout(onNext, 2600); return () => clearTimeout(t); }, []);
   return (
-    <div style={{ height: "100%", background: `linear-gradient(180deg, ${COLORS.cream} 0%, ${COLORS.creamDark} 100%)`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: show ? 1 : 0, transition: "opacity 0.8s" }}>
-      <div style={{ width: 90, height: 90, borderRadius: 22, background: COLORS.sage, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20, boxShadow: `0 8px 32px ${COLORS.shadowWarm}` }}>
-        <span style={{ fontSize: 40, color: COLORS.white, fontWeight: 800, fontFamily: "serif" }}>R</span>
-      </div>
-      <h1 style={{ fontSize: 36, fontWeight: 800, color: COLORS.forest, fontFamily: "serif", margin: 0 }}>Ruvisa</h1>
-      <p style={{ color: COLORS.textLight, fontSize: 14, marginTop: 8 }}>AI-Powered Skincare</p>
-      <div style={{ marginTop: 40, display: "flex", gap: 4 }}>
-        {[0, 1, 2].map(i => <div key={i} style={{ width: 6, height: 6, borderRadius: 3, background: COLORS.sage, opacity: 0.5, animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite` }} />)}
+    <div style={{ height: "100%", background: "#FDF8EA", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "0 40px" }}>
+      <img
+        src="/ruvisa-logo.png"
+        alt="Ruvisa"
+        style={{
+          width: "min(280px, 78%)",
+          height: "auto",
+          display: "block",
+          opacity: show ? 1 : 0,
+          transform: show ? "translateY(0)" : "translateY(10px)",
+          transition: "opacity 0.7s ease, transform 0.7s ease",
+        }}
+      />
+      <p style={{
+        color: "#860534",
+        fontSize: 15,
+        fontWeight: 500,
+        letterSpacing: "0.01em",
+        margin: "22px 0 0",
+        textAlign: "center",
+        opacity: show ? 0.78 : 0,
+        transition: "opacity 0.8s ease 0.2s",
+      }}>
+        Skincare matched to your skin
+      </p>
+      <div style={{ marginTop: 36, display: "flex", gap: 6 }}>
+        {[0, 1, 2].map(i => (
+          <div key={i} style={{ width: 6, height: 6, borderRadius: 3, background: "#860534", opacity: 0.45, animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite` }} />
+        ))}
       </div>
     </div>
   );
@@ -512,81 +545,76 @@ function FaceScanScreen({ onComplete, skinType, userId }) {
     }
   };
 
+  const scanBtn = {
+    width: "100%", padding: "14px 18px", border: "none", background: "#860534", color: "#fff",
+    fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer",
+  };
+  const scanBtnLine = {
+    ...scanBtn, background: "#fff", color: "#860534", border: "1px solid #860534",
+  };
+
   if (phase === "results" && analysis) {
     const hasVis = analysis.images?.acne || analysis.images?.wrinkle;
     return (
-      <div
-        style={{
-          height: "100%",
-          background: COLORS.cream,
-          overflow: "auto",
-          boxSizing: "border-box",
-          paddingTop: 20,
-          paddingLeft: 20,
-          paddingRight: 20,
-          /* Clear floating bottom nav (~74px) + raised Scan tab + home indicator */
-          paddingBottom: "max(120px, calc(104px + env(safe-area-inset-bottom, 0px)))",
-        }}
-      >
-        <h3 style={{ color: COLORS.forest, fontSize: 20, fontWeight: 800, margin: "8px 0 6px" }}>Detection overlays</h3>
-        <p style={{ color: COLORS.textLight, fontSize: 13, margin: "0 0 16px", lineHeight: 1.45 }}>
-          AI-marked regions only (acne and lesions, then wrinkles). Your original photo is on the home screen in Scan history when you open this scan.
+      <div className="store-wrap" style={{ maxWidth: 760, paddingBottom: 48 }}>
+        <p className="hero-kicker" style={{ color: "#860534" }}>Skin scan</p>
+        <h3 style={{ color: "#1c1c1c", fontSize: 28, fontWeight: 500, margin: "8px 0 6px" }}>Detection overlays</h3>
+        <p style={{ color: "#6b6560", fontSize: 14, margin: "0 0 16px", lineHeight: 1.5 }}>
+          Marked regions for acne and lesions, then wrinkles. Your original photo stays in scan history.
         </p>
         <ScanAnnotatedFull src={analysis.images?.acne ? api.resolveApiMediaUrl(analysis.images.acne) : null} label="Acne and lesions" />
         <ScanAnnotatedFull src={analysis.images?.wrinkle ? api.resolveApiMediaUrl(analysis.images.wrinkle) : null} label="Wrinkle map" />
         {!hasVis && (
-          <p style={{ color: COLORS.textLight, fontSize: 14, marginBottom: 20 }}>
+          <p style={{ color: "#6b6560", fontSize: 14, marginBottom: 20 }}>
             Overlay images were not generated for this scan. Your scores and summary are still available on the home screen.
           </p>
         )}
-        <div style={{ marginTop: 8 }}>
-          <Btn onClick={() => onComplete(analysis)}>Continue to home</Btn>
-        </div>
+        <button style={{ ...scanBtn, maxWidth: 280 }} onClick={() => onComplete(analysis)}>Continue to home</button>
       </div>
     );
   }
 
   if (phase === "upload") {
     return (
-      <div style={{ height: "100%", background: COLORS.cream, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <div className="store-wrap" style={{ maxWidth: 560, paddingTop: 36, paddingBottom: 64, display: "flex", flexDirection: "column", alignItems: "center" }}>
         <input ref={fileRef} type="file" accept="image/*" capture="user" onChange={handleFile} style={{ display: "none" }} />
+        <p className="hero-kicker" style={{ color: "#860534" }}>Skin scan</p>
         {cameraActive ? (
           <>
-            <div style={{ width: 200, height: 260, borderRadius: "50% 50% 45% 45%", border: `3px solid ${COLORS.sage}`, overflow: "hidden", marginBottom: 12, background: COLORS.creamDark }}>
+            <div style={{ width: 220, height: 280, borderRadius: "50% 50% 45% 45%", border: "2px solid #860534", overflow: "hidden", margin: "20px 0 12px", background: "#f7f4ef" }}>
               <video ref={videoRef} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)", display: "block" }} />
             </div>
-            <p style={{ fontSize: 12, color: COLORS.textLight, margin: "0 0 16px", textAlign: "center", maxWidth: 260 }}>Please make sure you're in good lighting for the best skin analysis results.</p>
-            <div style={{ display: "flex", gap: 10, marginBottom: 24 }}>
-              <button onClick={captureFromCamera} style={{ padding: "12px 24px", borderRadius: 20, border: "none", background: COLORS.sage, color: COLORS.white, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Capture</button>
-              <button onClick={stopCamera} style={{ padding: "12px 24px", borderRadius: 20, border: `1px solid ${COLORS.sage}`, background: COLORS.white, color: COLORS.sage, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
+            <p style={{ fontSize: 13, color: "#6b6560", margin: "0 0 16px", textAlign: "center", maxWidth: 320 }}>Use even lighting, and face the camera directly.</p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button onClick={captureFromCamera} style={{ ...scanBtn, width: "auto" }}>Capture</button>
+              <button onClick={stopCamera} style={{ ...scanBtnLine, width: "auto" }}>Cancel</button>
             </div>
           </>
         ) : preview ? (
-          <div style={{ width: 200, height: 260, borderRadius: "50% 50% 45% 45%", border: `3px solid ${COLORS.sage}`, overflow: "hidden", marginBottom: 24 }}>
+          <div style={{ width: 220, height: 280, borderRadius: "50% 50% 45% 45%", border: "2px solid #860534", overflow: "hidden", margin: "20px 0 8px" }}>
             <img src={preview} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
         ) : (
-          <div style={{ width: 200, height: 260, borderRadius: "50% 50% 45% 45%", border: `3px dashed ${COLORS.sage}`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", marginBottom: 24 }}>
-            <div style={{ width: 72, height: 72, borderRadius: 36, background: COLORS.navScanSolid, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <ScanFace size={38} color={COLORS.white} strokeWidth={1.5} />
-            </div>
-            <p style={{ color: COLORS.sage, fontSize: 14, fontWeight: 600, marginTop: 12, textAlign: "center" }}>Take a photo or upload</p>
+          <div style={{ width: 220, height: 280, borderRadius: "50% 50% 45% 45%", border: "2px dashed #860534", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", margin: "20px 0 8px", background: "#fdf8ea" }}>
+            <ScanFace size={40} color="#860534" strokeWidth={1.5} />
+            <p style={{ color: "#860534", fontSize: 13, fontWeight: 600, marginTop: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>Take a photo or upload</p>
           </div>
         )}
-        <h3 style={{ color: COLORS.forest, fontSize: 20, fontWeight: 700, margin: 0 }}>Scan Your Face</h3>
-        <p style={{ color: COLORS.textLight, fontSize: 14, marginTop: 8, textAlign: "center", maxWidth: 280 }}>Our AI will analyze your skin and find the best products for you</p>
-        <p style={{ color: COLORS.sage, fontSize: 12, marginTop: 4, textAlign: "center", maxWidth: 280, opacity: 0.9 }}>For best results, use good lighting when taking your photo.</p>
-        {error && <p style={{ color: COLORS.red, fontSize: 13, marginTop: 8 }}>{error}</p>}
-        <div style={{ width: "100%", maxWidth: 300, marginTop: 24, display: "flex", flexDirection: "column", gap: 10 }}>
-          {preview && !cameraActive && <Btn onClick={startScan}>Start Analysis</Btn>}
+        <h3 style={{ color: "#1c1c1c", fontSize: 28, fontWeight: 500, margin: "16px 0 0" }}>Scan your face</h3>
+        <p style={{ color: "#6b6560", fontSize: 14, marginTop: 8, textAlign: "center", maxWidth: 360, lineHeight: 1.5 }}>Ruvisa reads your photo and matches products to what it finds.</p>
+        {error && <p style={{ color: "#9b1c1c", fontSize: 13, marginTop: 8 }}>{error}</p>}
+        <div style={{ width: "100%", maxWidth: 320, marginTop: 24, display: "flex", flexDirection: "column", gap: 10 }}>
+          {preview && !cameraActive && <button style={scanBtn} onClick={startScan}>Start analysis</button>}
           {!cameraActive && (
             <>
-              <Btn onClick={startCamera} style={{ background: COLORS.sage, color: COLORS.white, border: "none" }}>
-                📷 Take Photo
-              </Btn>
-              <Btn onClick={() => fileRef.current?.click()} style={{ background: preview ? COLORS.white : "transparent", color: preview ? COLORS.text : COLORS.sage, border: `1px solid ${COLORS.sage}` }}>
-                {preview ? "Choose Different Photo" : "Select from Gallery"}
-              </Btn>
+              <button style={scanBtn} onClick={startCamera}>
+                <Camera size={16} style={{ verticalAlign: "middle", marginRight: 8 }} />
+                Take photo
+              </button>
+              <button style={scanBtnLine} onClick={() => fileRef.current?.click()}>
+                <ImagePlus size={16} style={{ verticalAlign: "middle", marginRight: 8 }} />
+                {preview ? "Choose a different photo" : "Select from gallery"}
+              </button>
             </>
           )}
         </div>
@@ -595,18 +623,18 @@ function FaceScanScreen({ onComplete, skinType, userId }) {
   }
 
   return (
-    <div style={{ height: "100%", background: COLORS.cream, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <div style={{ width: 200, height: 260, borderRadius: "50% 50% 45% 45%", border: `3px solid ${COLORS.sage}`, overflow: "hidden", position: "relative", marginBottom: 30 }}>
-        {preview && <img src={preview} alt="scanning" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.7 }} />}
-        <div style={{ position: "absolute", bottom: 0, width: "100%", height: `${progress}%`, background: `linear-gradient(180deg, ${COLORS.overlayMuted} 0%, ${COLORS.overlayDeep} 100%)`, transition: "height 0.3s" }} />
-        <div style={{ position: "absolute", top: "50%", left: 0, right: 0, height: 2, background: COLORS.sage, opacity: 0.6, transform: `translateY(${(progress - 50) * 2.6}px)`, transition: "transform 0.3s" }} />
+    <div className="store-wrap" style={{ maxWidth: 560, paddingTop: 48, paddingBottom: 64, display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div style={{ width: 220, height: 280, borderRadius: "50% 50% 45% 45%", border: "2px solid #860534", overflow: "hidden", position: "relative", marginBottom: 28 }}>
+        {preview && <img src={preview} alt="scanning" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.75 }} />}
+        <div style={{ position: "absolute", bottom: 0, width: "100%", height: `${progress}%`, background: "linear-gradient(180deg, rgba(134,5,52,0.08) 0%, rgba(134,5,52,0.45) 100%)", transition: "height 0.3s" }} />
+        <div style={{ position: "absolute", top: "50%", left: 0, right: 0, height: 2, background: "#860534", opacity: 0.8, transform: `translateY(${(progress - 50) * 2.6}px)`, transition: "transform 0.3s" }} />
       </div>
-      <h3 style={{ color: COLORS.forest, fontSize: 20, fontWeight: 700, margin: 0 }}>Analyzing Your Skin...</h3>
-      <p style={{ color: COLORS.textLight, fontSize: 14, marginTop: 8 }}>This may take a moment</p>
-      <div style={{ width: 200, height: 4, background: COLORS.creamDark, borderRadius: 2, marginTop: 20, overflow: "hidden" }}>
-        <div style={{ height: "100%", background: COLORS.sage, borderRadius: 2, width: `${progress}%`, transition: "width 0.3s" }} />
+      <h3 style={{ color: "#1c1c1c", fontSize: 28, fontWeight: 500, margin: 0 }}>Analyzing your skin</h3>
+      <p style={{ color: "#6b6560", fontSize: 14, marginTop: 8 }}>This may take a moment</p>
+      <div style={{ width: 220, height: 3, background: "#eadfd0", marginTop: 20, overflow: "hidden" }}>
+        <div style={{ height: "100%", background: "#860534", width: `${progress}%`, transition: "width 0.3s" }} />
       </div>
-      <p style={{ color: COLORS.sage, fontSize: 13, fontWeight: 600, marginTop: 8 }}>{progress}%</p>
+      <p style={{ color: "#860534", fontSize: 13, fontWeight: 600, marginTop: 8, letterSpacing: "0.08em" }}>{progress}%</p>
     </div>
   );
 }
@@ -615,6 +643,8 @@ function FaceScanScreen({ onComplete, skinType, userId }) {
 
 function HomeScreen({
   onNavigate,
+  onShop,
+  desktop,
   userId,
   userName,
   skinType,
@@ -625,12 +655,37 @@ function HomeScreen({
   onAddBag,
   recs,
   trending,
+  catalog,
   journey,
   recMatchMap,
+  agentShelf,
+  onResetShelf,
+  onBanner,
 }) {
   const overall = displaySkinOverallScore(analysis);
   const concerns = analysis?.concerns || {};
   const activeConcerns = Object.entries(concerns).filter(([, v]) => v > 0.05);
+  if (desktop) {
+    return (
+      <DesktopHome
+        userName={userName}
+        skinType={skinType}
+        overall={overall}
+        activeConcerns={activeConcerns}
+        analysis={analysis}
+        recs={recs}
+        catalog={catalog}
+        agentShelf={agentShelf}
+        onResetShelf={onResetShelf}
+        onBanner={onBanner}
+        onNavigate={onNavigate}
+        onShop={onShop}
+        onLike={onLike}
+        likedUrls={likedUrls}
+        onAddBag={onAddBag}
+      />
+    );
+  }
   const recCategories = Object.keys(recs).filter(k => k !== "routine");
   const imp = journey?.improvement;
   const pastScans = journey?.analyses || [];
@@ -1135,11 +1190,11 @@ function ScanDetailScreen({ scanData, onBack }) {
 
 /* ---- SHOP SCREEN ---- */
 
-function ShopScreen({ onNavigate, onLike, likedUrls, onAddBag, recMatchMap }) {
-  const [query, setQuery] = useState("");
+function ShopScreen({ onNavigate, onLike, likedUrls, onAddBag, recMatchMap, desktop, initialCategory, initialQuery }) {
+  const [query, setQuery] = useState(initialQuery || "");
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [selectedCat, setSelectedCat] = useState(null);
+  const [selectedCat, setSelectedCat] = useState(initialCategory || null);
   const [loading, setLoading] = useState(true);
 
   const [totalProducts, setTotalProducts] = useState(0);
@@ -1154,6 +1209,8 @@ function ShopScreen({ onNavigate, onLike, likedUrls, onAddBag, recMatchMap }) {
     return true;
   }), [products, selectedCat, query]);
   useEffect(() => { setVisibleCount(48); }, [selectedCat, query]);
+  useEffect(() => { setSelectedCat(initialCategory || null); }, [initialCategory]);
+  useEffect(() => { setQuery(initialQuery || ""); }, [initialQuery]);
 
   const loadMore = useCallback(() => {
     if (loadingMore || products.length >= totalProducts) return;
@@ -1177,6 +1234,60 @@ function ShopScreen({ onNavigate, onLike, likedUrls, onAddBag, recMatchMap }) {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [selectedCat]);
+
+  const shown = filtered.slice(0, visibleCount).map((p) => (recMatchMap?.size ? mergeMatchedProduct(p, recMatchMap) : p));
+  const moreLabel = loadingMore ? "Loading..." : products.length < totalProducts
+    ? `Load more (${totalProducts - products.length} left)`
+    : `Show more (${filtered.length - visibleCount} left)`;
+  const showMore = (products.length < totalProducts && totalProducts > 0) || filtered.length > visibleCount;
+  const loadNext = () => {
+    if (products.length < totalProducts) loadMore();
+    else setVisibleCount((c) => Math.min(c + 48, filtered.length));
+  };
+
+  if (desktop) {
+    return (
+      <div className="shop-layout">
+        <aside className="shop-filters">
+          <h1>Shop</h1>
+          <p>{totalProducts > 0 ? `${filtered.length} of ${totalProducts}` : `${filtered.length} products`}</p>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter results"
+            style={{ width: "100%", border: "1px solid #d9d3cb", padding: "10px 12px", marginBottom: 16, fontSize: 14 }}
+          />
+          <button className={`filter-btn ${!selectedCat ? "on" : ""}`} onClick={() => setSelectedCat(null)}>All skincare</button>
+          {categories.map((cat) => (
+            <button key={cat} className={`filter-btn ${selectedCat === cat ? "on" : ""}`} onClick={() => setSelectedCat(cat === selectedCat ? null : cat)}>{cat}</button>
+          ))}
+        </aside>
+        <div>
+          {loading ? <p>Loading products…</p> : (
+            <>
+              <div className="store-grid">
+                {shown.map((p) => (
+                  <StoreCard
+                    key={p.product_url}
+                    product={p}
+                    onOpen={(item) => onNavigate("product", item)}
+                    onLike={onLike}
+                    liked={likedUrls.has(p.product_url)}
+                    onAddBag={onAddBag}
+                  />
+                ))}
+              </div>
+              {showMore && (
+                <div style={{ padding: "28px 0", textAlign: "center" }}>
+                  <button className="btn-line" onClick={loadNext} disabled={loadingMore}>{moreLabel}</button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ height: "100%", background: COLORS.cream, overflow: "auto", paddingBottom: 120 }}>
@@ -1256,7 +1367,7 @@ function ShopScreen({ onNavigate, onLike, likedUrls, onAddBag, recMatchMap }) {
 
 /* ---- BAG SCREEN ---- */
 
-function BagScreen({ userId, onNavigate }) {
+function BagScreen({ userId, onNavigate, desktop, onBagCount }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -1266,6 +1377,7 @@ function BagScreen({ userId, onNavigate }) {
   }, [userId]);
 
   useEffect(() => { loadBag(); }, [loadBag]);
+  useEffect(() => { if (!loading) onBagCount?.(items.length); }, [items.length, loading, onBagCount]);
 
   const handleRemove = async (productUrl) => {
     try {
@@ -1274,14 +1386,41 @@ function BagScreen({ userId, onNavigate }) {
     } catch {}
   };
 
-  const handlePurchase = async (item) => {
-    try {
-      await api.recordPurchase(userId, { product_url: item.product_url, title: item.product_title, price: item.price });
-      await handleRemove(item.product_url);
-    } catch {}
-  };
+  const total = items.reduce((s, i) => s + (Number(i.price) || 0), 0);
 
-  const total = items.reduce((s, i) => s + (i.price || 0), 0);
+  if (desktop) {
+    return (
+      <div className="bag-layout">
+        <div>
+          <h1>Basket</h1>
+          <p style={{ color: "#6b6560", marginTop: 0 }}>{items.length === 1 ? "1 item" : `${items.length} items`}</p>
+          {loading ? <p>Loading…</p> : items.length === 0 ? (
+            <div className="empty">
+              <h2>Your basket is empty</h2>
+              <button className="btn-dark" onClick={() => onNavigate("shop")}>Continue shopping</button>
+            </div>
+          ) : items.map((item) => (
+            <div className="bag-line" key={item.product_url}>
+              <ProductImage url={item.image_url} size={96} />
+              <div>
+                <p style={{ margin: 0, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: "#6b6560" }}>{item.brand}</p>
+                <p style={{ margin: "4px 0 0" }}>{item.product_title}</p>
+              </div>
+              <strong>{money(item.price)}</strong>
+              <button className="filter-btn" onClick={() => handleRemove(item.product_url)}>Remove</button>
+            </div>
+          ))}
+        </div>
+        <aside className="summary">
+          <h2 style={{ marginTop: 0, letterSpacing: "0.08em", textTransform: "uppercase", fontSize: 14 }}>Summary</h2>
+          <div className="sum-row"><span>Subtotal</span><span>{money(total)}</span></div>
+          <div className="sum-row"><span>Delivery</span><span>{total >= 300 || total === 0 ? "Free" : "Free over $300"}</span></div>
+          <div className="sum-row sum-total"><span>Total</span><span>{money(total)}</span></div>
+          <button className="btn-dark" disabled={items.length === 0} onClick={() => onNavigate("checkout")}>Checkout</button>
+        </aside>
+      </div>
+    );
+  }
 
   return (
     <div style={{ height: "100%", background: COLORS.cream, overflow: "auto", paddingBottom: 160 }}>
@@ -1324,10 +1463,8 @@ function BagScreen({ userId, onNavigate }) {
               <span style={{ fontSize: 16, fontWeight: 700, color: COLORS.text }}>Total</span>
               <span style={{ fontSize: 18, fontWeight: 800, color: COLORS.forest }}>${total.toFixed(2)}</span>
             </div>
-            <Btn onClick={() => {
-              items.forEach(handlePurchase);
-            }} style={{ background: COLORS.gold, color: COLORS.text }}>
-              Mark All as Purchased
+            <Btn onClick={() => onNavigate("checkout")}>
+              Checkout
             </Btn>
           </div>
         </div>
@@ -1338,7 +1475,7 @@ function BagScreen({ userId, onNavigate }) {
 
 /* ---- RECOMMENDATIONS SCREEN (Full) ---- */
 
-function RecommendationsScreen({ onBack, onNavigate, onAskRuvisa, userId, skinType, concernVector, analysis, onLike, likedUrls, onAddBag }) {
+function RecommendationsScreen({ onBack, onNavigate, onAskRuvisa, userId, skinType, concernVector, analysis, onLike, likedUrls, onAddBag, desktop }) {
   const [recs, setRecs] = useState({});
   const [routine, setRoutine] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -1368,8 +1505,8 @@ function RecommendationsScreen({ onBack, onNavigate, onAskRuvisa, userId, skinTy
             const items = recs[cat] || [];
             if (items.length === 0) return null;
             return (
-              <div key={cat} style={{ marginBottom: 24 }}>
-                <div style={{ padding: "12px 24px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div key={cat} className={desktop ? "store-band" : ""} style={{ marginBottom: desktop ? 8 : 24 }}>
+                <div style={{ padding: desktop ? "0 0 12px" : "12px 24px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <h4 style={{ fontSize: 16, fontWeight: 800, color: COLORS.forest, margin: 0 }}>{cat}</h4>
                   <button
                     onClick={() => onNavigate("category", { category: cat, products: items })}
@@ -1378,7 +1515,22 @@ function RecommendationsScreen({ onBack, onNavigate, onAskRuvisa, userId, skinTy
                     See more →
                   </button>
                 </div>
-                <div style={{ padding: "0 24px" }}>
+                <div style={{ padding: desktop ? 0 : "0 24px" }}>
+                  {desktop ? (
+                    <div className="store-grid">
+                      {items.map((p, i) => (
+                        <StoreCard
+                          key={p.product_url}
+                          product={p}
+                          badge={i === 0 ? "Best match" : null}
+                          onOpen={(item) => onNavigate("product", item)}
+                          onLike={onLike}
+                          liked={likedUrls.has(p.product_url)}
+                          onAddBag={onAddBag}
+                        />
+                      ))}
+                    </div>
+                  ) : (
                   <HScrollRow>
                     {items.map((p, i) => (
                       <ProductCardBrief
@@ -1392,6 +1544,7 @@ function RecommendationsScreen({ onBack, onNavigate, onAskRuvisa, userId, skinTy
                       />
                     ))}
                   </HScrollRow>
+                  )}
                 </div>
               </div>
             );
@@ -1461,7 +1614,7 @@ function CategoryViewScreen({ category, products, onBack, onNavigate, onAskRuvis
   );
 }
 
-function ProductDetailScreen({ product, onBack, onAskRuvisa, onPurchase, userId, onLike, liked, onAddBag }) {
+function ProductDetailScreen({ product, onBack, onAskRuvisa, onPurchase, userId, onLike, liked, onAddBag, desktop, onNavigate }) {
   const [purchased, setPurchased] = useState(false);
   const [addedBag, setAddedBag] = useState(false);
   const [fullDescOpen, setFullDescOpen] = useState(false);
@@ -1495,6 +1648,31 @@ function ProductDetailScreen({ product, onBack, onAskRuvisa, onPurchase, userId,
         )
       } />
 
+      {desktop ? (
+        <div className="pdp-grid">
+          <div className="pdp-photo">
+            <ProductImage url={product.image_url} size={420} />
+          </div>
+          <div className="pdp-buy">
+            <p className="pdp-brand">{product.brand}</p>
+            <h1>{product.title}</h1>
+            {product.variant && <p style={{ color: "#6b6560" }}>{product.variant}</p>}
+            <p className="pdp-price">{product.price}</p>
+            <p style={{ color: "#6b6560", marginTop: 0 }}>★ {product.rating || "N/A"} ({product.review_count || 0} reviews)</p>
+            {matchPct > 0 && <p style={{ color: "#860534", fontWeight: 600 }}>{matchPct}% match for your skin</p>}
+            {product.skin_match && <p>Fits your skin type</p>}
+            <div className="pdp-actions">
+              {onAddBag && (
+                <button className="btn-dark" onClick={async () => { try { await onAddBag(product); setAddedBag(true); } catch {} }}>
+                  {addedBag ? "Added to basket" : "Add to basket"}
+                </button>
+              )}
+              <button className="btn-line" onClick={() => onAskRuvisa(product)}>Ask Ruvisa why this matches</button>
+              <button className="btn-line" onClick={() => window.open(product.product_url, "_blank")}>View retailer page</button>
+            </div>
+          </div>
+        </div>
+      ) : (
       <div style={{ margin: "0 24px", background: COLORS.white, borderRadius: 20, padding: 24, textAlign: "center" }}>
         <ProductImage url={product.image_url} size={160} />
         <p style={{ fontSize: 12, color: COLORS.textLight, margin: "12px 0 4px" }}>{product.brand}</p>
@@ -1510,6 +1688,7 @@ function ProductDetailScreen({ product, onBack, onAskRuvisa, onPurchase, userId,
           <span style={{ fontSize: 14, color: COLORS.textLight }}>⭐ {product.rating || "N/A"} ({product.review_count || 0})</span>
         </div>
       </div>
+      )}
 
       <div style={{ margin: "16px 24px", display: "flex", gap: 6, flexWrap: "wrap" }}>
         {product.skin_type && <span style={{ fontSize: 12, background: COLORS.overlaySoft, color: COLORS.sageDark, padding: "6px 12px", borderRadius: 12 }}>Skin Type: {product.skin_type}</span>}
@@ -1624,7 +1803,8 @@ function ProductDetailScreen({ product, onBack, onAskRuvisa, onPurchase, userId,
         </div>
       )}
 
-      {/* Bottom actions — inside scroll, not fixed */}
+      {!desktop && (
+      /* Bottom actions — inside scroll, not fixed */
       <div style={{ padding: "16px 24px 24px", display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", gap: 8 }}>
           {onAddBag && !addedBag && (
@@ -1655,22 +1835,23 @@ function ProductDetailScreen({ product, onBack, onAskRuvisa, onPurchase, userId,
           )}
         </div>
         <button onClick={() => onAskRuvisa(product)} style={{
-          width: "100%", padding: "12px", borderRadius: 14, border: `1.5px solid ${COLORS.sage}`,
-          background: COLORS.overlayMedium, color: COLORS.forest, fontSize: 14, fontWeight: 700, cursor: "pointer",
+          width: "100%", padding: "12px", border: "1px solid #860534",
+          background: "#fdf8ea", color: "#860534", fontSize: 14, fontWeight: 600, cursor: "pointer",
         }}>
-          🤖 Ask Ruvisa about this product
+          Ask Ruvisa about this product
         </button>
         <Btn onClick={() => window.open(product.product_url, "_blank")}>
           View on Sephora • {product.price}
         </Btn>
       </div>
+      )}
     </div>
   );
 }
 
 /* ---- CHAT SCREEN ---- */
 
-function ChatScreen({ onBack, userId, skinType, initialMessage }) {
+function ChatScreen({ onBack, userId, skinType, initialMessage, onShelf }) {
   const [messages, setMessages] = useState([
     { role: "assistant", text: "Hi! I'm Ruvisa — your personal skincare assistant. I can help you understand why a product matches your skin, recommend routines, explain ingredients, and answer any skincare question. How can I help?" },
   ]);
@@ -1680,16 +1861,17 @@ function ChatScreen({ onBack, userId, skinType, initialMessage }) {
   const sentInitial = useRef(false);
 
   const TOOL_LABELS = {
-    recommend_products: { icon: "💎", label: "Searching products for your skin" },
-    get_product_info: { icon: "🔍", label: "Looking up product details" },
-    search_products: { icon: "🔎", label: "Searching product database" },
-    get_user_profile: { icon: "👤", label: "Reading your skin profile" },
-    compare_analyses: { icon: "📊", label: "Comparing your scan history" },
-    track_purchase: { icon: "🛍️", label: "Recording your purchase" },
+    recommend_products: "Searching products for your skin",
+    get_product_info: "Looking up product details",
+    search_products: "Searching the product catalog",
+    get_user_profile: "Reading your skin profile",
+    compare_analyses: "Comparing your scan history",
+    track_purchase: "Recording your purchase",
   };
 
   const doSend = useCallback(async (text) => {
     if (!text.trim() || typing) return;
+    onShelf?.(text);
     setMessages(prev => [...prev, { role: "user", text }]);
     setInput("");
     setTyping(true);
@@ -1704,7 +1886,7 @@ function ChatScreen({ onBack, userId, skinType, initialMessage }) {
     } finally {
       setTyping(false);
     }
-  }, [userId, typing]);
+  }, [userId, typing, onShelf]);
 
   useEffect(() => {
     if (initialMessage && !sentInitial.current) {
@@ -1718,34 +1900,28 @@ function ChatScreen({ onBack, userId, skinType, initialMessage }) {
   }, [messages, typing]);
 
   return (
-    <div style={{ height: "100%", background: COLORS.cream, display: "flex", flexDirection: "column" }}>
-      <div style={{ padding: "50px 24px 16px", display: "flex", alignItems: "center", gap: 12, background: COLORS.white }}>
-        <button onClick={onBack} style={{ background: COLORS.creamDark, border: "none", borderRadius: 12, width: 40, height: 40, cursor: "pointer", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center" }}>←</button>
-        <div style={{ width: 36, height: 36, borderRadius: 18, background: COLORS.sage, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <span style={{ fontSize: 18 }}>🤖</span>
+    <div className="chat-screen" style={{ background: "#fdf8ea", maxWidth: 820, margin: "0 auto", width: "100%" }}>
+      <div style={{ padding: "18px 24px", display: "flex", alignItems: "center", gap: 12, borderBottom: "1px solid #eadfd0", background: "#fdf8ea" }}>
+        <button onClick={onBack} style={{ background: "transparent", border: "1px solid #860534", borderRadius: 12, width: 36, height: 36, cursor: "pointer", color: "#860534", fontSize: 16 }}>←</button>
+        <div style={{ width: 36, height: 36, borderRadius: 12, background: "#860534", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Sparkles size={18} color="#fdf8ea" />
         </div>
         <div>
-          <p style={{ fontSize: 15, fontWeight: 700, color: COLORS.text, margin: 0 }}>Ruvisa AI</p>
-          <p style={{ fontSize: 11, color: COLORS.accent, margin: 0 }}>Online</p>
+          <p style={{ fontSize: 15, fontWeight: 600, color: "#1c1c1c", margin: 0, letterSpacing: "0.04em" }}>Ruvisa</p>
+          <p style={{ fontSize: 11, color: "#860534", margin: 0, letterSpacing: "0.08em", textTransform: "uppercase" }}>Online</p>
         </div>
       </div>
 
-      <div ref={chatRef} style={{ flex: 1, overflow: "auto", padding: "16px 24px 24px" }}>
+      <div ref={chatRef} style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "20px 24px", background: "#fdf8ea" }}>
         {messages.map((msg, i) => {
           if (msg.role === "tools") {
             return (
               <div key={i} style={{ marginBottom: 10, display: "flex", justifyContent: "flex-start" }}>
-                <div style={{ maxWidth: "85%", padding: "8px 12px", borderRadius: 12, background: COLORS.overlayMedium, border: `1px solid ${COLORS.borderRose}` }}>
-                  <p style={{ fontSize: 10, fontWeight: 700, color: COLORS.sage, margin: "0 0 4px", textTransform: "uppercase", letterSpacing: 0.5 }}>Agent Tools Used</p>
-                  {msg.tools.map((t, j) => {
-                    const info = TOOL_LABELS[t.name] || { icon: "⚙️", label: t.name };
-                    return (
-                      <div key={j} style={{ display: "flex", alignItems: "center", gap: 6, padding: "3px 0" }}>
-                        <span style={{ fontSize: 14 }}>{info.icon}</span>
-                        <span style={{ fontSize: 12, color: COLORS.forest, fontWeight: 600 }}>{info.label}</span>
-                      </div>
-                    );
-                  })}
+                <div style={{ maxWidth: "85%", padding: "10px 14px", borderRadius: 16, background: "#fff", border: "1px solid #eadfd0" }}>
+                  <p style={{ fontSize: 10, fontWeight: 700, color: "#860534", margin: "0 0 6px", textTransform: "uppercase", letterSpacing: "0.08em" }}>Looking that up</p>
+                  {msg.tools.map((t, j) => (
+                    <p key={j} style={{ fontSize: 13, color: "#1c1c1c", margin: "2px 0" }}>{TOOL_LABELS[t.name] || t.name}</p>
+                  ))}
                 </div>
               </div>
             );
@@ -1753,11 +1929,9 @@ function ChatScreen({ onBack, userId, skinType, initialMessage }) {
           return (
             <div key={i} style={{ display: "flex", justifyContent: msg.role === "user" ? "flex-end" : "flex-start", marginBottom: 12 }}>
               <div style={{
-                maxWidth: "80%", padding: "12px 16px", borderRadius: 18,
-                background: msg.role === "user" ? COLORS.sage : COLORS.white,
-                color: msg.role === "user" ? COLORS.white : COLORS.text,
-                borderBottomRightRadius: msg.role === "user" ? 4 : 18,
-                borderBottomLeftRadius: msg.role === "assistant" ? 4 : 18,
+                maxWidth: "78%", padding: "12px 16px", borderRadius: 18,
+                background: msg.role === "user" ? "#860534" : "#fff",
+                color: msg.role === "user" ? "#fdf8ea" : "#1c1c1c",
                 fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-line",
               }}>{msg.text}</div>
             </div>
@@ -1765,28 +1939,27 @@ function ChatScreen({ onBack, userId, skinType, initialMessage }) {
         })}
         {typing && (
           <div style={{ display: "flex", justifyContent: "flex-start", marginBottom: 12 }}>
-            <div style={{ background: COLORS.white, padding: "12px 20px", borderRadius: 18, borderBottomLeftRadius: 4 }}>
-              <span style={{ fontSize: 18, letterSpacing: 4 }}>...</span>
-            </div>
+            <div style={{ background: "#fff", padding: "12px 16px", borderRadius: 18, color: "#860534", letterSpacing: "0.2em" }}>...</div>
           </div>
         )}
       </div>
 
-      <div style={{ padding: "8px 24px 4px", display: "flex", gap: 8, overflowX: "auto" }}>
-        {["What products help with acne?", "Compare my skin progress", "Build me a skincare routine"].map((q, i) => (
-          <button key={i} onClick={() => setInput(q)} style={{
-            padding: "8px 14px", borderRadius: 20, border: `1px solid ${COLORS.sageLight}`,
-            background: COLORS.white, fontSize: 12, fontWeight: 600, color: COLORS.forest, cursor: "pointer", whiteSpace: "nowrap",
+      <div style={{ padding: "8px 24px 0", display: "flex", gap: 8, overflowX: "auto" }}>
+        {["What products help with acne?", "Compare my skin progress", "Build me a skincare routine"].map((q) => (
+          <button key={q} onClick={() => setInput(q)} style={{
+            padding: "8px 14px", borderRadius: 20, border: "1px solid #860534",
+            background: "#fff", fontSize: 12, fontWeight: 600, color: "#860534", cursor: "pointer", whiteSpace: "nowrap", letterSpacing: "0.02em",
           }}>{q}</button>
         ))}
       </div>
 
-      {/* paddingBottom clears floating bottom nav (~74px) + scan button lip (~24px) */}
-      <div style={{ padding: "12px 24px", paddingBottom: "max(100px, calc(90px + env(safe-area-inset-bottom, 0px)))", display: "flex", gap: 10, alignItems: "center" }}>
+      <div style={{ padding: "8px 24px", display: "flex", gap: 8, alignItems: "center", background: "#fdf8ea" }}>
         <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && doSend(input)}
-          placeholder="Ask me anything about skincare..."
-          style={{ flex: 1, minHeight: 50, padding: "16px 20px", borderRadius: 26, border: `1px solid ${COLORS.creamDark}`, fontSize: 15, outline: "none", background: COLORS.white, boxSizing: "border-box" }} />
-        <button onClick={() => doSend(input)} disabled={typing} style={{ width: 52, height: 52, flexShrink: 0, borderRadius: 26, border: "none", background: typing ? COLORS.creamDark : COLORS.sage, color: COLORS.white, cursor: typing ? "default" : "pointer", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center" }}>↑</button>
+          placeholder="Ask about ingredients, a routine, or a product"
+          style={{ flex: 1, height: 40, padding: "0 14px", borderRadius: 16, border: "1px solid #d9d3cb", fontSize: 14, outline: "none", background: "#fff", boxSizing: "border-box" }} />
+        <button onClick={() => doSend(input)} disabled={typing} aria-label="Send" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 14, border: "none", background: typing ? "#eadfd0" : "#860534", color: "#fff", cursor: typing ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <ArrowUp size={16} />
+        </button>
       </div>
     </div>
   );
@@ -2208,7 +2381,7 @@ function ProfileScreen({ onBack, onLogout, userId, userName, user, onUserUpdate,
 
 /* ---- AUTH SCREENS ---- */
 
-function AuthScreen({ onAuth }) {
+function AuthScreen({ onAuth, onBrowse, reason }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -2252,7 +2425,7 @@ function AuthScreen({ onAuth }) {
             {mode === "login" ? "Welcome Back" : "Create Account"}
           </h1>
           <p style={{ color: COLORS.textLight, fontSize: 14, marginTop: 6 }}>
-            {mode === "login" ? "Sign in to continue your skincare journey" : "Start your personalized skincare journey"}
+            {reason || (mode === "login" ? "Sign in to continue your skincare journey" : "Start your personalized skincare journey")}
           </p>
         </div>
 
@@ -2280,6 +2453,12 @@ function AuthScreen({ onAuth }) {
           style={{ background: "none", border: "none", color: COLORS.sage, fontSize: 14, fontWeight: 600, cursor: "pointer", marginTop: 16, textAlign: "center", width: "100%" }}>
           {mode === "login" ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
         </button>
+        {onBrowse && (
+          <button onClick={onBrowse}
+            style={{ background: "none", border: "none", color: COLORS.textLight, fontSize: 14, cursor: "pointer", marginTop: 8, textAlign: "center", width: "100%" }}>
+            Continue browsing
+          </button>
+        )}
       </div>
     </div>
   );
@@ -2289,13 +2468,66 @@ function AuthScreen({ onAuth }) {
 
 const NAV_SCREENS = ["home", "shop", "scan", "bag", "chat"];
 
+const ASK_RULES = [
+  [/pdrn/i, "pdrn"],
+  [/korean/i, "korean"],
+  [/niacinamide/i, "niacinamide"],
+  [/retinol|retinoid/i, "retinol"],
+  [/vitamin c|ascorbic/i, "vitamin c"],
+  [/hyaluronic/i, "hyaluronic"],
+  [/centella|cica/i, "centella"],
+  [/acne|breakout|blemish/i, "acne"],
+  [/blackhead/i, "blackhead"],
+  [/pore/i, "pore"],
+  [/wrinkle|fine line|anti-?age/i, "wrinkle"],
+  [/dark spot|pigment|brighten/i, "brightening"],
+  [/redness|rosacea/i, "redness"],
+  [/sunscreen|\bspf\b/i, "sunscreen"],
+  [/cleanser|face wash/i, "cleanser"],
+  [/serum/i, "serum"],
+  [/moisturi[sz]er/i, "moistur"],
+  [/eye cream|\beye\b/i, "eye"],
+];
+
+function parseAsk(text) {
+  const priceMatch = text.match(/(?:under|below|less than|max|budget|up to|upto)\s*\$?\s*(\d+(?:\.\d+)?)/i)
+    || text.match(/\$\s*(\d+(?:\.\d+)?)/);
+  const maxPrice = priceMatch ? Number(priceMatch[1]) : null;
+  const hits = ASK_RULES.filter(([re]) => re.test(text)).map(([, term]) => term);
+  let q = hits[0] || "";
+  if (!q) {
+    const stop = new Set("i me my a an the for and with want need please show find products product under skin skincare something that help helps looking look can you ruvisa buy get some any from this those about what which".split(" "));
+    const words = text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !stop.has(w) && !/^\d+$/.test(w));
+    q = words.slice(0, 2).join(" ");
+  }
+  return { q, maxPrice };
+}
+
+async function productsForAsk(text) {
+  const { q, maxPrice } = parseAsk(text);
+  let data = await api.listProducts(null, 12, 0, { q: q || undefined, maxPrice });
+  let products = data.products || [];
+  if (products.length < 4 && q && q.includes(" ")) {
+    data = await api.listProducts(null, 12, 0, { q: q.split(" ")[0], maxPrice });
+    products = data.products || products;
+  }
+  const priceBit = maxPrice != null ? ` under $${maxPrice}` : "";
+  const label = q ? `For ${q}${priceBit}` : (maxPrice != null ? `Under $${maxPrice}` : "From your question");
+  return { label, products };
+}
+
 export default function RuvisaApp() {
-  const [screen, setScreen] = useState("splash");
+  const [screen, setScreen] = useState("home");
+  const [afterAuth, setAfterAuth] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [categoryView, setCategoryView] = useState(null);
   const [history, setHistory] = useState([]);
   const [likedUrls, setLikedUrls] = useState(new Set());
   const [bagCount, setBagCount] = useState(0);
+  const desktop = useDesktop();
+  const [shopQuery, setShopQuery] = useState("");
+  const [shopCategory, setShopCategory] = useState(null);
+  const [catalogCategories, setCatalogCategories] = useState([]);
   const [user, setUser] = useState(() => {
     try { return JSON.parse(localStorage.getItem("ruvisa_user")); } catch { return null; }
   });
@@ -2307,11 +2539,75 @@ export default function RuvisaApp() {
   /** Lifted from HomeScreen: refetch only when userId / skinType / analysis change, not on tab navigation. */
   const [homeRecs, setHomeRecs] = useState({});
   const [homeTrending, setHomeTrending] = useState([]);
+  const [homeCatalog, setHomeCatalog] = useState(null);
   const [homeJourney, setHomeJourney] = useState(null);
+  const [agentShelf, setAgentShelf] = useState(null);
+  const [agentTyping, setAgentTyping] = useState(false);
+  const [agentMessages, setAgentMessages] = useState([
+    { role: "assistant", text: "Tell me a skin need and a price. I'll rearrange the home shelf around that, and you can reset it back to your scan." },
+  ]);
   const recMatchMap = useMemo(() => buildRecMatchMap(homeRecs), [homeRecs]);
 
   const userId = user?.user_id || "guest";
   const userName = user?.name || "there";
+  const signedIn = Boolean(user);
+
+  useEffect(() => {
+    api.listProducts(null, 1, 0).then((d) => setCatalogCategories(d.categories || [])).catch(() => {});
+  }, []);
+
+  const fillShelf = useCallback(async (text) => {
+    try {
+      const shelf = await productsForAsk(text);
+      setAgentShelf({ ...shelf, note: text });
+    } catch {
+      setAgentShelf({ label: "From your question", note: text, products: [] });
+    }
+  }, []);
+
+  const askFromDock = useCallback(async (text) => {
+    setAgentMessages((prev) => [...prev, { role: "user", text }]);
+    setAgentTyping(true);
+    fillShelf(text);
+    try {
+      const data = await api.sendChat(userId, text);
+      setAgentMessages((prev) => [...prev, { role: "assistant", text: data.response }]);
+    } catch {
+      setAgentMessages((prev) => [...prev, { role: "assistant", text: "I couldn't reach the assistant just now. The home shelf still updated from your question." }]);
+    } finally {
+      setAgentTyping(false);
+    }
+  }, [userId, fillShelf]);
+
+  const applyBanner = useCallback(async (id) => {
+    if (id === "scan") {
+      setAgentShelf(null);
+      setScreen("home");
+      return;
+    }
+    const spec = id === "pdrn"
+      ? { q: "pdrn", label: "Trending now · Korean skincare, PDRN", fallback: "korean" }
+      : { maxPrice: 30, label: "Black Friday deals" };
+    try {
+      let data = await api.listProducts(null, 12, 0, { q: spec.q, maxPrice: spec.maxPrice });
+      let products = data.products || [];
+      if (products.length < 4 && spec.fallback) {
+        data = await api.listProducts(null, 12, 0, { q: spec.fallback });
+        products = data.products || products;
+      }
+      setAgentShelf({ label: spec.label, note: spec.label, products });
+    } catch {
+      setAgentShelf({ label: spec.label, note: spec.label, products: [] });
+    }
+    setScreen("home");
+  }, []);
+
+  const goShop = useCallback((category, query) => {
+    setShopCategory(category || null);
+    setShopQuery(query || "");
+    setHistory((prev) => [...prev, screen]);
+    setScreen("shop");
+  }, [screen]);
 
   useEffect(() => {
     if (userId !== "guest") {
@@ -2350,6 +2646,11 @@ export default function RuvisaApp() {
         if (!cancelled) setHomeTrending(d.products || []);
       }).catch(() => {})
     );
+    promises.push(
+      api.listProducts(null, 24, 0).then((d) => {
+        if (!cancelled) setHomeCatalog(d.products || []);
+      }).catch(() => { if (!cancelled) setHomeCatalog([]); })
+    );
 
     if (userId !== "guest") {
       promises.push(
@@ -2367,6 +2668,12 @@ export default function RuvisaApp() {
   }, [userId, skinType, analysis]);
 
   const navigate = useCallback((to, data) => {
+    if ((to === "scan" || to === "recommendations") && !user) {
+      setAfterAuth(to);
+      setHistory((prev) => [...prev, screen]);
+      setScreen("auth");
+      return;
+    }
     setHistory(prev => [...prev, screen]);
     if (to === "product") {
       setSelectedProduct(data ? mergeMatchedProduct(data, recMatchMap) : data);
@@ -2383,7 +2690,7 @@ export default function RuvisaApp() {
       if (to === "chat" && !data) setChatInitialMsg(null);
       setScreen(to);
     }
-  }, [screen, recMatchMap]);
+  }, [screen, recMatchMap, user]);
 
   const goBack = useCallback(() => {
     const prev = history[history.length - 1] || "home";
@@ -2423,11 +2730,13 @@ export default function RuvisaApp() {
     setUser(userData);
     if (userData.skin_type) setSkinType(userData.skin_type);
     if (userData.concerns) setUserConcerns(userData.concerns);
-    if (userData.skin_type) {
-      setScreen("home");
-    } else {
+    const next = afterAuth;
+    setAfterAuth(null);
+    if (next === "scan" && !userData.skin_type) {
       setScreen("skintype");
+      return;
     }
+    setScreen(next || "home");
   };
 
   const handleLogout = () => {
@@ -2442,11 +2751,19 @@ export default function RuvisaApp() {
     setHomeRecs({});
     setHomeTrending([]);
     setHomeJourney(null);
-    setScreen("splash");
+    setAgentShelf(null);
+    setAfterAuth(null);
+    setScreen("home");
   };
 
+  const showStore = desktop && !["splash", "onboarding", "skintype"].includes(screen);
+
+  useEffect(() => {
+    if (showStore) document.querySelector(".store-root")?.scrollTo(0, 0);
+  }, [screen, showStore]);
+
   return (
-    <div style={{ width: "100%", maxWidth: 430, margin: "0 auto", height: "100vh", background: COLORS.cream, position: "relative", overflow: "hidden", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
+    <div className={showStore ? "store-root" : ""} style={desktop ? { width: "100%", height: "100%", background: "#FDF8EA", position: "relative", overflow: showStore ? "auto" : "hidden" } : { width: "100%", maxWidth: 430, margin: "0 auto", height: "100vh", background: COLORS.cream, position: "relative", overflow: "hidden", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
       <style>{`
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         .ruvisa-hscroll { scrollbar-color: rgba(107, 69, 56, 0.45) transparent; }
@@ -2456,10 +2773,33 @@ export default function RuvisaApp() {
         @keyframes pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
       `}</style>
 
-      <div style={{ height: "100%", overflow: "hidden" }}>
+      {showStore && (
+        <StoreHeader
+          screen={screen}
+          bagCount={bagCount}
+          wishCount={likedUrls.size}
+          userName={userName}
+          signedIn={signedIn}
+          categories={catalogCategories}
+          onNavigate={navigate}
+          onShop={goShop}
+          onLogout={handleLogout}
+        />
+      )}
+      <div className={showStore ? "store-main" : ""} style={showStore ? undefined : { height: "100%", overflow: "hidden" }}>
         {screen === "splash" && <SplashScreen onNext={() => setScreen(user ? "home" : "onboarding")} />}
         {screen === "onboarding" && <OnboardingScreen onNext={() => setScreen("auth")} />}
-        {screen === "auth" && <AuthScreen onAuth={handleAuth} />}
+        {screen === "auth" && (
+          <AuthScreen
+            onAuth={handleAuth}
+            onBrowse={() => { setAfterAuth(null); setScreen("home"); }}
+            reason={afterAuth === "scan"
+              ? "Sign in to use the skin analyzer."
+              : afterAuth === "recommendations"
+                ? "Sign in to see products matched to your skin."
+                : null}
+          />
+        )}
         {screen === "skintype" && (
           <SkinTypeScreen onSelect={(type, concerns) => {
             setSkinType(type);
@@ -2491,6 +2831,8 @@ export default function RuvisaApp() {
         {screen === "home" && (
           <HomeScreen
             onNavigate={navigate}
+            onShop={goShop}
+            desktop={showStore}
             userId={userId}
             userName={userName}
             skinType={skinType}
@@ -2501,8 +2843,12 @@ export default function RuvisaApp() {
             onAddBag={handleAddBag}
             recs={homeRecs}
             trending={homeTrending}
+            catalog={homeCatalog}
             journey={homeJourney}
             recMatchMap={recMatchMap}
+            agentShelf={agentShelf}
+            onResetShelf={() => setAgentShelf(null)}
+            onBanner={applyBanner}
           />
         )}
         {screen === "shop" && (
@@ -2512,12 +2858,17 @@ export default function RuvisaApp() {
             likedUrls={likedUrls}
             onAddBag={handleAddBag}
             recMatchMap={recMatchMap}
+            desktop={showStore}
+            initialCategory={shopCategory}
+            initialQuery={shopQuery}
           />
         )}
         {screen === "bag" && (
           <BagScreen
             userId={userId}
             onNavigate={navigate}
+            desktop={showStore}
+            onBagCount={setBagCount}
           />
         )}
         {screen === "recommendations" && (
@@ -2532,6 +2883,7 @@ export default function RuvisaApp() {
             onLike={handleLike}
             likedUrls={likedUrls}
             onAddBag={handleAddBag}
+            desktop={showStore}
           />
         )}
         {screen === "product" && (
@@ -2544,6 +2896,34 @@ export default function RuvisaApp() {
             onLike={handleLike}
             liked={likedUrls.has(selectedProduct?.product_url)}
             onAddBag={handleAddBag}
+            desktop={showStore}
+            onNavigate={navigate}
+          />
+        )}
+        {screen === "checkout" && (
+          <CheckoutScreen
+            userId={userId}
+            signedIn={signedIn}
+            onNavigate={navigate}
+            onPaid={() => setBagCount(0)}
+          />
+        )}
+        {screen === "wishlist" && (
+          <WishlistScreen
+            userId={userId}
+            signedIn={signedIn}
+            onNavigate={navigate}
+            onLike={handleLike}
+            onAddBag={handleAddBag}
+            likedUrls={likedUrls}
+          />
+        )}
+        {screen === "orders" && (
+          <OrdersScreen
+            userId={userId}
+            signedIn={signedIn}
+            onNavigate={navigate}
+            purchases={homeJourney?.purchases || []}
           />
         )}
         {screen === "category" && categoryView && (
@@ -2573,10 +2953,21 @@ export default function RuvisaApp() {
             }}
           />
         )}
-        {screen === "chat" && <ChatScreen onBack={goBack} userId={userId} skinType={skinType} initialMessage={chatInitialMsg} />}
+        {screen === "chat" && <ChatScreen onBack={goBack} userId={userId} skinType={skinType} initialMessage={chatInitialMsg} onShelf={fillShelf} />}
       </div>
+      {showStore && screen !== "chat" && (
+        <AgentDock
+          messages={agentMessages}
+          typing={agentTyping}
+          onSend={askFromDock}
+          shelfLabel={agentShelf?.label || ""}
+          onHome={() => navigate("home")}
+          onReset={() => setAgentShelf(null)}
+        />
+      )}
+      {showStore && <StoreFooter onNavigate={navigate} onShop={goShop} />}
 
-      {NAV_SCREENS.includes(screen) && (
+      {!showStore && NAV_SCREENS.includes(screen) && (
         <div style={{
           position: "absolute",
           bottom: 14,

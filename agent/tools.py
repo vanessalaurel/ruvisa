@@ -348,12 +348,14 @@ def recommend_products(
     pores_score: float = 0.0,
     redness_score: float = 0.0,
     budget: Optional[float] = None,
+    brand: Optional[str] = None,
     top_n: int = 5,
 ) -> str:
     """Recommend skincare products using adaptive scoring.
     Automatically penalizes products that didn't work in past scans and
     boosts concerns that worsened. Provide concern scores 0.0-1.0.
-    skin_type: oily, dry, sensitive, normal, combination."""
+    skin_type: oily, dry, sensitive, normal, combination.
+    brand: when the user names a brand (e.g. Anua), only products from that brand."""
     products, reviews = _load_product_data()
 
     user_vec = _build_user_vec(acne_score, wrinkle_score, pigmentation_score,
@@ -363,8 +365,13 @@ def recommend_products(
      direct_boosts, improved_ings) = _compute_outcome_penalties(user_id)
     has_history = bool(direct_penalties) or bool(direct_boosts)
 
+    brand_key = (brand or "").strip().lower()
     scored = []
     for url, p in products.items():
+        if brand_key:
+            product_brand = (p.get("brand") or "").lower()
+            if brand_key not in product_brand and product_brand != brand_key:
+                continue
         rs = reviews.get(url, {})
         result = _adaptive_score(
             url, p, rs, user_vec, skin_type,
@@ -379,9 +386,13 @@ def recommend_products(
 
     top = scored[:top_n]
     if not top:
+        if brand_key:
+            return f"No {brand} products found matching your criteria."
         return "No products found matching your criteria."
 
     header = f"Top {len(top)} recommendations for {skin_type} skin"
+    if brand_key:
+        header = f"Top {len(top)} {brand} recommendations for {skin_type} skin"
     if has_history:
         header += " (adaptive — penalizing previously ineffective products)"
     header += ":\n"

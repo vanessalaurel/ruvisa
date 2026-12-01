@@ -9,8 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from db.database import get_db, init_db
-from db.crud import _hash_password
+from db.database import init_db
+from db.crud import list_user_emails, set_password_by_email
 
 
 def main():
@@ -25,23 +25,14 @@ def main():
         sys.exit(1)
 
     init_db()
-    conn = get_db()
-    row = conn.execute("SELECT user_id, name, email FROM users WHERE email = ?", (email,)).fetchone()
+    row = set_password_by_email(email, new_password)
     if not row:
         print(f"No user found for email: {email}")
         print("\nRegistered emails:")
-        for r in conn.execute("SELECT email, name FROM users ORDER BY created_at DESC"):
-            print(f"  - {r['email']} ({r['name']})")
-        conn.close()
+        for user in list_user_emails():
+            print(f"  - {user.get('email')} ({user.get('name')})")
         sys.exit(1)
-
-    conn.execute(
-        "UPDATE users SET password_hash = ? WHERE user_id = ?",
-        (_hash_password(new_password), row["user_id"]),
-    )
-    conn.commit()
-    conn.close()
-    print(f"Password updated for {row['name']} <{row['email']}>")
+    print(f"Password updated for {row.get('name')} <{row.get('email')}>")
 
 
 if __name__ == "__main__":

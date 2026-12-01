@@ -1,0 +1,7 @@
+{
+  "provider_env": "RUVISA_LLM_PROVIDER",
+  "default_grounded": true,
+  "results_dir": "evals/agent/results",
+  "trace_subdir": "traces",
+  "hallucination_catalog_match_threshold": 0.6
+}
