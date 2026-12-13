@@ -46,12 +46,38 @@ export async function sendChat(userId, message) {
   });
 }
 
-export async function analyzeImage(userId, skinType, imageFile) {
+export async function analyzeImage(userId, skinType, imageFile, budgetHkd = 8000) {
   const form = new FormData();
   form.append("user_id", userId);
   form.append("skin_type", skinType);
   form.append("image", imageFile);
+  if (budgetHkd != null && budgetHkd !== "") {
+    form.append("budget_hkd", String(budgetHkd));
+  }
   return request("/analyze", { method: "POST", body: form });
+}
+
+const CONCERN_API_KEYS = [
+  "concern_acne",
+  "concern_comedonal_acne",
+  "concern_pigmentation",
+  "concern_acne_scars_texture",
+  "concern_pores",
+  "concern_redness",
+  "concern_wrinkles",
+];
+
+export async function getTreatmentRecommendations(userId, budgetHkd = 8000, concernVector = null, districts = "") {
+  const params = new URLSearchParams({ budget_hkd: String(budgetHkd) });
+  if (userId) params.set("user_id", userId);
+  if (districts) params.set("districts", districts);
+  if (Array.isArray(concernVector) && concernVector.length >= 7) {
+    CONCERN_API_KEYS.forEach((key, i) => {
+      const n = Number(concernVector[i]);
+      if (Number.isFinite(n) && n > 0) params.set(key, String(n));
+    });
+  }
+  return request(`/treatments/recommend?${params}`);
 }
 
 export async function getRecommendations(userId, skinType, concernVector, budget, topN = 5) {

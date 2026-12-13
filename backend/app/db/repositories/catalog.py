@@ -41,12 +41,27 @@ def get_all_product_review_scores() -> dict:
     }
 
 
+_CARD_PROJECTION = {
+    "_id": 0,
+    "data.product_url": 1,
+    "data.brand": 1,
+    "data.title": 1,
+    "data.category": 1,
+    "data.price": 1,
+    "data.price_value": 1,
+    "data.rating": 1,
+    "data.review_count": 1,
+    "data.image_url": 1,
+}
+
+
 def get_products_paginated(
     category: str | None = None,
     limit: int = 100,
     offset: int = 0,
     q: str | None = None,
     max_price: float | None = None,
+    slim: bool = False,
 ) -> tuple[list[dict], int, list[str]]:
     query = {}
     if category:
@@ -64,9 +79,10 @@ def get_products_paginated(
     if max_price is not None:
         query["price_value"] = {"$lte": float(max_price)}
     total = _products().count_documents(query)
+    projection = _CARD_PROJECTION if slim else {"data": 1}
     rows = (
         _products()
-        .find(query, {"data": 1})
+        .find(query, projection)
         .sort("rating", -1)
         .skip(offset)
         .limit(limit)

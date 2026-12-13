@@ -122,6 +122,32 @@ discoveries       something the search found that is not yet a price quote.
                  to one that is already there. The home page ignores promoted=false.
   A sure match with a price is written as an offer, not left here.
 
+clinics           HK beauty clinics (seed CSV for January MVP).
+  id             str   stable slug e.g. drv_central
+  name_en, name_zh, district, address, website, price_tier 1-3, created_at
+
+treatments        canonical in-clinic modality types (hifu, botox, chemical peel, …).
+  id             str   equals treatment_key
+  treatment_key, name_en, name_zh
+  concern_tags   list  maps to scan concerns
+  budget_band_hkd  {min, max}
+  typical_sessions, downtime_days
+
+clinic_offerings  one row per clinic + treatment_key (specialization lives here).
+  id             int
+  clinic_id, treatment_key
+  price_from_hkd, price_to_hkd
+  expertise_score  0-1 manual seed until scraper runs
+  evidence_notes, source_url, last_checked_at
+
+clinic_review_scores  aggregated only; no raw review HTML.
+  _id or id      clinic_id + treatment_key
+  score_0_100, confidence, top_quote_en, top_quote_zh, sources list, scored_at
+
+user_treatment_prefs  optional budget and districts for treatment shelf.
+  user_id        unique
+  budget_hkd, districts[], avoid_invasive, updated_at
+
 counters          internal. one document per collection that needs integer ids.
 """
 
@@ -145,6 +171,11 @@ MESSAGES = "messages"
 OFFERS = "offers"
 AGENT_TASKS = "agent_tasks"
 DISCOVERIES = "discoveries"
+CLINICS = "clinics"
+TREATMENTS = "treatments"
+CLINIC_OFFERINGS = "clinic_offerings"
+CLINIC_REVIEW_SCORES = "clinic_review_scores"
+USER_TREATMENT_PREFS = "user_treatment_prefs"
 COUNTERS = "counters"
 
 
@@ -186,3 +217,16 @@ def ensure_indexes() -> None:
         [("user_id", 1), ("kind", 1), ("url", 1)],
         unique=True,
     )
+    db[CLINICS].create_index("id", unique=True)
+    db[CLINICS].create_index("district")
+    db[TREATMENTS].create_index("treatment_key", unique=True)
+    db[CLINIC_OFFERINGS].create_index(
+        [("clinic_id", 1), ("treatment_key", 1)],
+        unique=True,
+    )
+    db[CLINIC_OFFERINGS].create_index("treatment_key")
+    db[CLINIC_REVIEW_SCORES].create_index(
+        [("clinic_id", 1), ("treatment_key", 1)],
+        unique=True,
+    )
+    db[USER_TREATMENT_PREFS].create_index("user_id", unique=True)

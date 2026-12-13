@@ -165,6 +165,7 @@ async def chat(req: ChatRequest):
         "user_id": req.user_id,
         "response": result["response"],
         "tools_used": result.get("tools_used", []),
+        "skills": result.get("skills", []),
     }
 
 
@@ -203,6 +204,7 @@ async def analyze(
     user_id: str = Form(...),
     skin_type: str = Form("oily"),
     image: UploadFile = File(...),
+    budget_hkd: float = Form(8000),
 ):
     """Upload a face image, run the full CV pipeline, and return analysis."""
     ext = Path(image.filename).suffix or ".jpg"
@@ -342,6 +344,23 @@ async def analyze(
             "routine_meta": recommend_engine["routine_meta"],
             "total_products": recommend_engine["total_products"],
         }
+
+    treat_engine = None
+    try:
+        from backend.app.services.treatment_match import build_treatment_recommendations
+
+        treat_engine = await asyncio.to_thread(
+            build_treatment_recommendations,
+            concern_vector,
+            float(budget_hkd or 8000),
+            None,
+        )
+        crud.set_user_treatment_prefs(user_id, budget_hkd=float(budget_hkd or 8000))
+    except Exception:
+        logger.exception("Treatment ranking after analyze failed for user %s", user_id)
+    if treat_engine:
+        out["treat_recommend_engine"] = treat_engine
+
     return out
 
 
@@ -642,6 +661,23 @@ async def recommend(req: RecommendRequest):
     )
 
 
+def _product_to_card_item(p: dict) -> dict:
+    """Light payload for shop grids — omit ingredients and long text."""
+    url = p.get("product_url", "")
+    cat = p["category"][-1] if p.get("category") else "Unknown"
+    return {
+        "product_url": url,
+        "brand": p.get("brand", ""),
+        "title": p.get("title", ""),
+        "category": cat,
+        "price": p.get("price", ""),
+        "price_value": p.get("price_value"),
+        "rating": p.get("rating"),
+        "review_count": p.get("review_count", 0),
+        "image_url": p.get("image_url", ""),
+    }
+
+
 def _product_to_api_item(p: dict) -> dict:
     """Convert product dict to API response shape."""
     url = p.get("product_url", "")
@@ -680,10 +716,13 @@ async def list_products(
     max_price: float | None = Query(None),
     limit: int = Query(100, le=2000),
     offset: int = Query(0),
+    view: str = Query("card", description="card = slim grid payload; full = all fields"),
 ):
     """List products from the catalog. Optional text and price narrow the shelf."""
+    slim = view != "full"
+    to_item = _product_to_card_item if slim else _product_to_api_item
     items, total, categories = crud.get_products_paginated(
-        category=category, limit=limit, offset=offset, q=q, max_price=max_price,
+        category=category, limit=limit, offset=offset, q=q, max_price=max_price, slim=slim,
     )
     if total == 0 and not q and max_price is None:
         from agent.tools import _load_product_data
@@ -710,11 +749,53 @@ async def list_products(
             all_items.append(p)
         all_items.sort(key=lambda x: -(x.get("rating") or 0))
         total = len(all_items)
-        page = [_product_to_api_item(p) for p in all_items[offset:offset + limit]]
-        categories = sorted(set(_product_to_api_item(p)["category"] for p in all_items))
+        page = [to_item(p) for p in all_items[offset:offset + limit]]
+        categories = sorted(set(to_item(p)["category"] for p in all_items))
         return {"products": page, "total": total, "categories": categories}
-    page = [_product_to_api_item(p) for p in items]
+    page = [to_item(p) for p in items]
     return {"products": page, "total": total, "categories": categories}
+
+
+@router.get("/treatments/recommend")
+async def recommend_treatments(
+    user_id: str | None = Query(None),
+    budget_hkd: float = Query(8000),
+    districts: str | None = Query(None, description="Comma-separated districts"),
+    concern_acne: float | None = Query(None),
+    concern_comedonal_acne: float | None = Query(None),
+    concern_pigmentation: float | None = Query(None),
+    concern_acne_scars_texture: float | None = Query(None),
+    concern_pores: float | None = Query(None),
+    concern_redness: float | None = Query(None),
+    concern_wrinkles: float | None = Query(None),
+):
+    """HK in-clinic treatment + clinic matches (independent from product recs)."""
+    from backend.app.services.treatment_match import CONCERNS, build_treatment_recommendations
+
+    cv = [
+        concern_acne or 0, concern_comedonal_acne or 0, concern_pigmentation or 0,
+        concern_acne_scars_texture or 0, concern_pores or 0, concern_redness or 0, concern_wrinkles or 0,
+    ]
+    if user_id and all(v == 0 for v in cv):
+        hist = crud.get_analysis_history(user_id, limit=1)
+        if hist and hist[0].get("concern_vector"):
+            cv = hist[0]["concern_vector"]
+    district_list = [d.strip() for d in (districts or "").split(",") if d.strip()]
+    if user_id:
+        crud.set_user_treatment_prefs(user_id, budget_hkd=budget_hkd, districts=district_list or None)
+    payload = build_treatment_recommendations(cv, budget_hkd, district_list or None)
+    payload["concerns_used"] = {c: round(v, 3) for c, v in zip(CONCERNS, cv)}
+    return payload
+
+
+@router.post("/treatments/prefs")
+async def update_treatment_prefs(
+    user_id: str = Form(...),
+    budget_hkd: float = Form(8000),
+    districts: str = Form(""),
+):
+    district_list = [d.strip() for d in districts.split(",") if d.strip()]
+    return crud.set_user_treatment_prefs(user_id, budget_hkd=budget_hkd, districts=district_list)
 
 
 def _product_path_key(url: str) -> str:

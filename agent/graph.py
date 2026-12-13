@@ -9,7 +9,8 @@ from langgraph.prebuilt import create_react_agent
 
 from .llm import get_llm
 from .mcp_client import load_mcp_tools
-from .prompts import SYSTEM_PROMPT
+from .prompts import build_system_prompt
+from .skills.loader import select_skills
 from .research_tools import RESEARCH_TOOLS
 from .review_aggregator import AGGREGATOR_TOOLS
 from .tools import ALL_TOOLS
@@ -39,17 +40,22 @@ def _merge_tools(extra_tools: list) -> list:
     return tools
 
 
-def build_graph(model: str | None = None, extra_tools: list | None = None):
+def build_graph(
+    model: str | None = None,
+    extra_tools: list | None = None,
+    skill_ids: tuple[str, ...] = (),
+):
     extra_tools = extra_tools or []
-    key = (model or "default", tuple(t.name for t in extra_tools))
+    key = (model or "default", tuple(t.name for t in extra_tools), skill_ids)
     if key in _graph_cache:
         return _graph_cache[key]
 
     llm = get_llm(model=model)
+    system = build_system_prompt(list(skill_ids))
     graph = create_react_agent(
         llm,
         tools=_merge_tools(extra_tools),
-        prompt=SystemMessage(content=SYSTEM_PROMPT),
+        prompt=SystemMessage(content=system),
     )
     _graph_cache[key] = graph
     return graph
@@ -184,14 +190,25 @@ async def invoke_agent(
     message: str,
     model: str | None = None,
     inject_user_context: bool = True,
+    skill_ids: list[str] | None = None,
 ) -> dict:
-    """Returns {"response": str, "tools_used": list[dict]}"""
-    graph = build_graph(model=model, extra_tools=await get_mcp_tools())
-
+    """Returns {"response": str, "tools_used": list[dict], "skills": list[str]}"""
+    user_text = message
     if inject_user_context:
         context = _build_user_context(user_id)
         if context:
-            message = context + "User message: " + message
+            user_text = context + "User message: " + message
+
+    chosen = skill_ids if skill_ids is not None else select_skills(message)
+    if os.environ.get("RUVISA_LOG_SKILLS", "").lower() in ("1", "true", "yes"):
+        logger.info("Agent skills selected: %s (message=%r)", chosen, message[:120])
+
+    graph = build_graph(
+        model=model,
+        extra_tools=await get_mcp_tools(),
+        skill_ids=tuple(chosen),
+    )
+    message = user_text
 
     result = await graph.ainvoke(
         {"messages": [HumanMessage(content=message)]},
@@ -210,4 +227,4 @@ async def invoke_agent(
     ai_messages = [m for m in result["messages"] if m.type == "ai" and m.content]
     response = ai_messages[-1].content if ai_messages else "I wasn't able to generate a response. Could you rephrase your question?"
 
-    return {"response": response, "tools_used": tools_used}
+    return {"response": response, "tools_used": tools_used, "skills": chosen}

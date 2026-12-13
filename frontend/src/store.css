@@ -37,6 +37,86 @@
   flex-shrink: 0;
 }
 
+.treatment-shelf .treatment-disclaimer {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #6b6560;
+  max-width: 42rem;
+  line-height: 1.45;
+}
+
+.treatment-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.treatment-budget input {
+  width: 7rem;
+  padding: 6px 8px;
+  border: 1px solid #d9d2c8;
+  border-radius: 6px;
+}
+
+.treatment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.treatment-card {
+  background: #fff;
+  border: 1px solid #eadfd0;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.treatment-card header h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.treatment-zh {
+  display: block;
+  font-size: 13px;
+  color: #6b6560;
+  margin-top: 2px;
+}
+
+.treatment-clinic {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #f0ebe3;
+}
+
+.treatment-clinic-name {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.treatment-meta,
+.treatment-why,
+.treatment-quote,
+.treatment-sources {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #4a4540;
+  line-height: 1.45;
+}
+
+.treatment-quote {
+  font-style: italic;
+  color: #6b6560;
+}
+
+.treatment-sources a {
+  color: #860534;
+  margin-right: 8px;
+}
+
 .promo-bar {
   background: #860534;
   color: #fdf8ea;

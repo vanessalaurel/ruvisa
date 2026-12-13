@@ -8,6 +8,7 @@ import {
   StoreFooter,
   StoreCard,
   DesktopHome,
+  TreatmentShelf,
   AgentDock,
   CheckoutScreen,
   WishlistScreen,
@@ -461,7 +462,7 @@ function ScanOriginalAnnotatedPair({ originalSrc, annotatedSrc, annotatedLabel }
   );
 }
 
-function FaceScanScreen({ onComplete, skinType, userId }) {
+function FaceScanScreen({ onComplete, skinType, userId, treatmentBudget = 8000 }) {
   const [phase, setPhase] = useState("upload");
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -469,6 +470,7 @@ function FaceScanScreen({ onComplete, skinType, userId }) {
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState(null);
   const [cameraActive, setCameraActive] = useState(false);
+  const [scanBudgetHkd, setScanBudgetHkd] = useState(treatmentBudget);
   const fileRef = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -533,7 +535,7 @@ function FaceScanScreen({ onComplete, skinType, userId }) {
       setProgress(p => Math.min(p + 1, 90));
     }, 200);
     try {
-      const result = await api.analyzeImage(userId, skinType, imageFile);
+      const result = await api.analyzeImage(userId, skinType, imageFile, scanBudgetHkd);
       clearInterval(progressInterval);
       setProgress(100);
       setAnalysis(result);
@@ -601,7 +603,18 @@ function FaceScanScreen({ onComplete, skinType, userId }) {
           </div>
         )}
         <h3 style={{ color: "#1c1c1c", fontSize: 28, fontWeight: 500, margin: "16px 0 0" }}>Scan your face</h3>
-        <p style={{ color: "#6b6560", fontSize: 14, marginTop: 8, textAlign: "center", maxWidth: 360, lineHeight: 1.5 }}>Ruvisa reads your photo and matches products to what it finds.</p>
+        <p style={{ color: "#6b6560", fontSize: 14, marginTop: 8, textAlign: "center", maxWidth: 360, lineHeight: 1.5 }}>Ruvisa reads your photo and matches products and HK clinic treatments to what it finds.</p>
+        <div style={{ width: "100%", maxWidth: 320, marginTop: 16 }}>
+          <label style={{ fontSize: 12, fontWeight: 700, color: COLORS.forest }}>Treatment budget (HKD)</label>
+          <input
+            type="number"
+            min={500}
+            step={500}
+            value={scanBudgetHkd}
+            onChange={(e) => setScanBudgetHkd(Number(e.target.value) || 0)}
+            style={{ width: "100%", marginTop: 6, padding: "10px 12px", borderRadius: 10, border: `1px solid ${COLORS.creamDark}` }}
+          />
+        </div>
         {error && <p style={{ color: "#9b1c1c", fontSize: 13, marginTop: 8 }}>{error}</p>}
         <div style={{ width: "100%", maxWidth: 320, marginTop: 24, display: "flex", flexDirection: "column", gap: 10 }}>
           {preview && !cameraActive && <button style={scanBtn} onClick={startScan}>Start analysis</button>}
@@ -654,6 +667,10 @@ function HomeScreen({
   onLike,
   onAddBag,
   recs,
+  treatRecs,
+  treatmentBudget,
+  onTreatmentBudgetChange,
+  treatmentRefreshing,
   trending,
   catalog,
   journey,
@@ -674,6 +691,10 @@ function HomeScreen({
         activeConcerns={activeConcerns}
         analysis={analysis}
         recs={recs}
+        treatRecs={treatRecs}
+        treatmentBudget={treatmentBudget}
+        onTreatmentBudgetChange={onTreatmentBudgetChange}
+        treatmentRefreshing={treatmentRefreshing}
         catalog={catalog}
         agentShelf={agentShelf}
         onResetShelf={onResetShelf}
@@ -861,10 +882,21 @@ function HomeScreen({
         );
       })()}
 
+      {analysis && treatRecs && (
+        <div style={{ padding: "0 24px", marginBottom: 20 }}>
+          <TreatmentShelf
+            treatRecs={treatRecs}
+            budgetHkd={treatmentBudget}
+            onBudgetChange={onTreatmentBudgetChange}
+            refreshing={treatmentRefreshing}
+          />
+        </div>
+      )}
+
       {/* Recommended Products */}
       {recCategories.length > 0 && (
         <div style={{ padding: "0 24px", marginBottom: 20 }}>
-          <SectionHeader title="Recommended For You" onSeeMore={() => onNavigate("recommendations")} />
+          <SectionHeader title="Skincare for you" onSeeMore={() => onNavigate("recommendations")} />
           {recCategories.map(cat => {
             const items = recs[cat] || [];
             if (!items.length) return null;
@@ -2538,6 +2570,9 @@ export default function RuvisaApp() {
   const [scanDetailData, setScanDetailData] = useState(null);
   /** Lifted from HomeScreen: refetch only when userId / skinType / analysis change, not on tab navigation. */
   const [homeRecs, setHomeRecs] = useState({});
+  const [homeTreatRecs, setHomeTreatRecs] = useState(null);
+  const [treatmentBudget, setTreatmentBudget] = useState(8000);
+  const [treatmentRefreshing, setTreatmentRefreshing] = useState(false);
   const [homeTrending, setHomeTrending] = useState([]);
   const [homeCatalog, setHomeCatalog] = useState(null);
   const [homeJourney, setHomeJourney] = useState(null);
@@ -2551,6 +2586,20 @@ export default function RuvisaApp() {
   const userId = user?.user_id || "guest";
   const userName = user?.name || "there";
   const signedIn = Boolean(user);
+
+  const refreshTreatments = useCallback(async (budget) => {
+    if (!analysis?.concern_vector) return;
+    setTreatmentRefreshing(true);
+    try {
+      const data = await api.getTreatmentRecommendations(userId, budget, analysis.concern_vector);
+      setHomeTreatRecs(data);
+      setTreatmentBudget(budget);
+    } catch {
+      /* keep previous shelf */
+    } finally {
+      setTreatmentRefreshing(false);
+    }
+  }, [userId, analysis?.concern_vector]);
 
   useEffect(() => {
     api.listProducts(null, 1, 0).then((d) => setCatalogCategories(d.categories || [])).catch(() => {});
@@ -2817,11 +2866,18 @@ export default function RuvisaApp() {
           <FaceScanScreen
             skinType={skinType || "oily"}
             userId={userId}
+            treatmentBudget={treatmentBudget}
             onComplete={(result) => {
               setAnalysis(result);
               const eng = result.recommend_engine;
               if (eng?.recommendations) {
                 setHomeRecs({ ...eng.recommendations, routine: eng.routine || [] });
+              }
+              if (result.treat_recommend_engine) {
+                setHomeTreatRecs(result.treat_recommend_engine);
+                if (result.treat_recommend_engine.budget_hkd != null) {
+                  setTreatmentBudget(result.treat_recommend_engine.budget_hkd);
+                }
               }
               setHistory(prev => [...prev, "scan"]);
               setScreen("home");
@@ -2842,6 +2898,10 @@ export default function RuvisaApp() {
             onLike={handleLike}
             onAddBag={handleAddBag}
             recs={homeRecs}
+            treatRecs={homeTreatRecs}
+            treatmentBudget={treatmentBudget}
+            onTreatmentBudgetChange={refreshTreatments}
+            treatmentRefreshing={treatmentRefreshing}
             trending={homeTrending}
             catalog={homeCatalog}
             journey={homeJourney}

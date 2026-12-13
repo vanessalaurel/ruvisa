@@ -5,6 +5,18 @@ from .analyses import (
     get_analysis_history,
     save_analysis,
 )
+from .clinics import (
+    get_user_treatment_prefs,
+    list_clinics,
+    list_offerings,
+    list_review_scores,
+    list_treatments,
+    set_user_treatment_prefs,
+    upsert_clinic,
+    upsert_offering,
+    upsert_review_score,
+    upsert_treatment,
+)
 from .catalog import (
     clear_catalog,
     count_catalog_rows,
@@ -48,6 +60,16 @@ from .users import (
 
 __all__ = [
     "add_to_bag",
+    "get_user_treatment_prefs",
+    "list_clinics",
+    "list_offerings",
+    "list_review_scores",
+    "list_treatments",
+    "set_user_treatment_prefs",
+    "upsert_clinic",
+    "upsert_offering",
+    "upsert_review_score",
+    "upsert_treatment",
     "clear_catalog",
     "compute_skin_improvement",
     "count_catalog_rows",

@@ -1,0 +1,17 @@
+{
+  "_comment": "weight is multiplied by user concern_vector[name]. Higher = more likely to recommend.",
+  "rules": [
+    {"treatment_key": "chemical_peel_acne", "concern": "acne", "weight": 1.2},
+    {"treatment_key": "chemical_peel_acne", "concern": "comedonal_acne", "weight": 1.0},
+    {"treatment_key": "laser_pigmentation", "concern": "pigmentation", "weight": 1.3},
+    {"treatment_key": "laser_pigmentation", "concern": "acne_scars_texture", "weight": 1.0},
+    {"treatment_key": "microneedling_texture", "concern": "acne_scars_texture", "weight": 1.2},
+    {"treatment_key": "microneedling_texture", "concern": "pores", "weight": 0.8},
+    {"treatment_key": "hifu_lifting", "concern": "wrinkles", "weight": 1.2},
+    {"treatment_key": "hifu_lifting", "concern": "pores", "weight": 0.5},
+    {"treatment_key": "botox_wrinkles", "concern": "wrinkles", "weight": 1.0},
+    {"treatment_key": "ipl_redness", "concern": "redness", "weight": 1.1},
+    {"treatment_key": "hydrafacial_glow", "concern": "pores", "weight": 0.7},
+    {"treatment_key": "hydrafacial_glow", "concern": "comedonal_acne", "weight": 0.5}
+  ]
+}

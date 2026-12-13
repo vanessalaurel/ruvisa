@@ -305,6 +305,97 @@ export function AgentDock({ messages, typing, onSend, shelfLabel, onHome, onRese
   );
 }
 
+function hkd(amount) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return "";
+  return `HK$${Math.round(n).toLocaleString()}`;
+}
+
+export function TreatmentShelf({ treatRecs, budgetHkd, onBudgetChange, refreshing }) {
+  const treatments = treatRecs?.treatments || [];
+  const [localBudget, setLocalBudget] = useState(budgetHkd ?? 8000);
+
+  useEffect(() => {
+    setLocalBudget(budgetHkd ?? 8000);
+  }, [budgetHkd]);
+
+  if (!treatRecs && !treatments.length) return null;
+
+  return (
+    <section className="section treatment-shelf">
+      <div className="section-head">
+        <div>
+          <h2>Treatments in Hong Kong</h2>
+          <p className="treatment-disclaimer">
+            {treatRecs?.disclaimer || "Informational only — not medical advice. Confirm with a licensed provider."}
+          </p>
+        </div>
+        <div className="treatment-budget">
+          <label htmlFor="treatment-budget-input">Budget (HKD)</label>
+          <input
+            id="treatment-budget-input"
+            type="number"
+            min={500}
+            step={500}
+            value={localBudget}
+            onChange={(e) => setLocalBudget(Number(e.target.value) || 0)}
+          />
+          <button type="button" className="btn-line" disabled={refreshing} onClick={() => onBudgetChange?.(localBudget)}>
+            {refreshing ? "Updating…" : "Update"}
+          </button>
+        </div>
+      </div>
+      {treatments.length === 0 ? (
+        <p style={{ color: "#6b6560" }}>No in-clinic options fit this budget yet. Try raising your budget.</p>
+      ) : (
+        <div className="treatment-grid">
+          {treatments.map((t) => (
+            <article key={t.treatment_key} className="treatment-card">
+              <header>
+                <h3>{t.name_en || t.treatment_key}</h3>
+                {t.name_zh && <span className="treatment-zh">{t.name_zh}</span>}
+              </header>
+              {(t.clinics || []).map((c) => (
+                <div key={`${t.treatment_key}-${c.clinic_id}`} className="treatment-clinic">
+                  <p className="treatment-clinic-name">
+                    {c.clinic_name_en}
+                    {c.district ? <span> · {c.district}</span> : null}
+                  </p>
+                  <p className="treatment-meta">
+                    {c.price_from_hkd != null ? `From ${hkd(c.price_from_hkd)}` : "Price on request"}
+                    {c.review_score != null ? ` · Review ${c.review_score}/100` : ""}
+                  </p>
+                  {c.why && <p className="treatment-why">{c.why}</p>}
+                  {c.review_quote && <blockquote className="treatment-quote">"{c.review_quote}"</blockquote>}
+                  <TreatmentSourceRow c={c} />
+                </div>
+              ))}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TreatmentSourceRow({ c }) {
+  const sources = c.review_sources || [];
+  const links = [];
+  if (c.source_url) links.push({ label: "Clinic", href: c.source_url });
+  if (c.website) links.push({ label: "Website", href: c.website });
+  if (!links.length && !sources.length) return null;
+  return (
+    <p className="treatment-sources">
+      {sources.length > 0 && <span>Sources: {sources.join(", ")} · </span>}
+      {links.map((l) => (
+        <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer">
+          {l.label}
+        </a>
+      ))}
+    </p>
+  );
+}
+
 export function DesktopHome({
   userName,
   skinType,
@@ -312,6 +403,10 @@ export function DesktopHome({
   activeConcerns,
   analysis,
   recs,
+  treatRecs,
+  treatmentBudget,
+  onTreatmentBudgetChange,
+  treatmentRefreshing,
   catalog,
   agentShelf,
   onResetShelf,
@@ -428,6 +523,15 @@ export function DesktopHome({
               })}
             </div>
           </section>
+        )}
+
+        {analysis && treatRecs && (
+          <TreatmentShelf
+            treatRecs={treatRecs}
+            budgetHkd={treatmentBudget}
+            onBudgetChange={onTreatmentBudgetChange}
+            refreshing={treatmentRefreshing}
+          />
         )}
       </div>
     </div>
